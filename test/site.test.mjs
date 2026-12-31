@@ -40,3 +40,13 @@ test('labels point at real fields and ids are unique', () => {
     for (const [, id] of h.matchAll(/<label for="([^"]+)"/g)) assert.ok(ids.includes(id), `${p} ${id}`);
   }
 });
+test("every calculator has its own share image and links from the text of two other pages", () => {
+  const calcs = paths.filter((p) => p.endsWith('-calculator/'));
+  const text = (h) => (h.match(/<article class="copy[^"]*">([\s\S]*?)<\/article>/) || ['', ''])[1];
+  for (const p of calcs) {
+    const image = `/assets/og-${p.slice(1, -1)}.png`;
+    assert.ok(html[p].includes(`${image}"`) && existsSync('dist' + image), `${p} share image`);
+    const from = paths.filter((o) => o !== p && text(html[o]).includes(`href="${p}"`));
+    assert.ok(from.length >= 2, `${p} is linked from ${from.length}`);
+  }
+});

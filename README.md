@@ -17,6 +17,9 @@ Push to `main`. Every 5 minutes the Namecheap hosting looks for a new commit, ru
 - A page dropped from the build stays on the server until it is deleted there by hand.
 - By hand instead: `npm run build`, `python pack.py`, then upload and extract `paysums-upload.zip` in File Manager.
 
+## Adding or changing a page
+Set `updated` in `site.config.json` to today: it is the date Google sees in the sitemap. A new calculator needs an entry in `related` (`src/pages.mjs`), links from the text of two other pages, and a share image in `src/og/` (see `tools/share-images.mjs`). The tests check the last two.
+
 ## Every April
 Update `RATES` and `TAX` in `src/calc.js`, the figures written in `src/pages.mjs` and `src/ui.js`, `checked` in `site.config.json`, and `checked` on the salary sacrifice, pension and employer cost pages. Student loan thresholds and the first year shown by `carSacrifice` and `salarySacrifice` (`CAR_YEARS` in `src/calc.js`) change too. Remove "proposed" once rates are final.
 - Redundancy weekly limit from 6 April 2027: not found yet. Add it to the form and `RATES` when GOV.UK publishes it.

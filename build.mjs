@@ -18,7 +18,10 @@ const code = [readFileSync('src/calc.js', 'utf8'), readFileSync('src/ui.js', 'ut
 const js = `app.${createHash('sha256').update(code).digest('hex').slice(0, 8)}.js`;
 writeFileSync(`${out}/assets/${js}`, code);
 const css = readFileSync('src/style.css', 'utf8').replace(/\n/g, '');
-for (const f of ['og.png', 'icon.svg']) if (existsSync('src/' + f)) copyFileSync('src/' + f, `${out}/assets/${f}`);
+for (const f of ['og.png', 'icon.svg', 'icon-180.png']) copyFileSync('src/' + f, `${out}/assets/${f}`);
+copyFileSync('src/favicon.ico', `${out}/favicon.ico`);
+const shareImage = (slug) => (existsSync(`src/og/${slug}.png`) ? `og-${slug}.png` : 'og.png');
+for (const p of pages) if (existsSync(`src/og/${p.slug}.png`)) copyFileSync(`src/og/${p.slug}.png`, `${out}/assets/og-${p.slug}.png`);
 
 const url = (slug) => `${base}/${slug ? slug + '/' : ''}`;
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -83,9 +86,13 @@ ${noindex || !live ? '<meta name="robots" content="noindex">' : `<link rel="cano
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${url(slug)}">
-<meta property="og:image" content="${base}/assets/og.png">
+<meta property="og:image" content="${base}/assets/${shareImage(slug)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/icon-180.png">
 <style>${css}</style>
 ${script ? `<script type="module" src="/assets/${js}"></script>\n` : ''}${schema.length ? `<script type="application/ld+json">${graph}</script>\n` : ''}</head>
 <body>
@@ -108,6 +115,9 @@ const write = (slug, html) => {
   mkdirSync(`${out}/${slug}`, { recursive: true });
   writeFileSync(`${out}/${slug ? slug + '/' : ''}index.html`, html);
 };
+const site = { '@type': 'WebSite', '@id': `${url('')}#website`, name: cfg.name, url: url('') };
+const publisher = { '@type': 'Organization', '@id': `${url('')}#organization`, name: cfg.name, url: url('') };
+const webPage = (slug, name) => ({ '@type': 'WebPage', '@id': url(slug), url: url(slug), name, inLanguage: 'en-GB', isPartOf: site, publisher, dateModified: cfg.updated });
 const crumb = (slug, name) => ({ '@type': 'BreadcrumbList', itemListElement: [
   { '@type': 'ListItem', position: 1, name: 'Home', item: url('') },
   { '@type': 'ListItem', position: 2, name, item: url(slug) },
@@ -122,7 +132,8 @@ for (const p of pages) {
   write(p.slug, layout({
     ...p, script: true,
     schema: [
-      { '@type': 'WebApplication', name: p.h1, url: url(p.slug), description: p.description, applicationCategory: 'FinanceApplication', operatingSystem: 'Any', inLanguage: 'en-GB', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP' } },
+      { '@type': 'WebApplication', name: p.h1, url: url(p.slug), description: p.description, applicationCategory: 'FinanceApplication', operatingSystem: 'Any', inLanguage: 'en-GB', isAccessibleForFree: true, image: `${base}/assets/${shareImage(p.slug)}`, publisher, mainEntityOfPage: { '@id': url(p.slug) }, offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP' } },
+      webPage(p.slug, p.title),
       crumb(p.slug, p.h1),
     ],
     main: `${head(p.h1, p.lead, checkedOn(p.checked || cfg.checked), '')}
@@ -140,8 +151,8 @@ ${p.form}
 ${text.html}
 </article>
 ${text.toc}</div>
-<div class="group-head"><h2>More calculators</h2></div>
-${cards([...(nhs.includes(p) ? [...nhs, ...general] : [...general, ...nhs])].filter((o) => o !== p).slice(0, 6))}
+<div class="group-head"><h2>Related calculators</h2></div>
+${cards(p.related.map((slug) => pages.find((o) => o.slug === slug)))}
 </div>`,
   }));
 }
@@ -149,7 +160,10 @@ ${cards([...(nhs.includes(p) ? [...nhs, ...general] : [...general, ...nhs])].fil
 write('', layout({
   slug: '', title: `UK Pay and Leave Calculators 2026/27 | ${cfg.name}`,
   description: 'Free UK calculators for redundancy, holiday, sick pay, maternity pay, salary sacrifice, pensions and employer costs, with NHS versions. Uses official rates.',
-  schema: [{ '@type': 'WebSite', name: cfg.name, url: url(''), inLanguage: 'en-GB' }],
+  schema: [
+    { ...site, inLanguage: 'en-GB', publisher },
+    { ...publisher, logo: `${base}/assets/icon-180.png`, ...(cfg.contactEmail ? { email: cfg.contactEmail } : {}) },
+  ],
   main: `<div class="hero"><div class="wrap"><div><h1>UK pay and leave calculators</h1>
 <p class="lead">Free calculators for redundancy, holiday, part-time work, sickness, maternity leave and pensions in the UK, with separate ones for NHS staff. No sign-up, and your details stay on your device.</p>
 <p class="go"><a class="btn" href="#calculators">Choose a calculator</a><a class="btn alt" href="#nhs">I work for the NHS</a></p></div>
@@ -178,9 +192,9 @@ write('how-we-check', layout({
   schema: [crumb('how-we-check', 'How we check the figures')],
   main: `${head('How we check the figures', 'Pay rules change every April. This is how we keep the calculators right.')}<div class="wrap"><article class="copy solo">
 <h2>Where the figures come from</h2><p>Rates and rules come from GOV.UK. NHS rules come from the NHS terms and conditions of service handbook, published by NHS Employers. Each calculator lists the exact pages it uses. The last full check was on ${day(cfg.checked)}.</p>
-<h2>How we test the sums</h2><p>GOV.UK publishes the code of its own calculators. We run our redundancy, holiday and maternity sums against its test cases, and our sick pay sums against its published daily tables. The site is not published if a test fails.</p>
-<p>The NHS calculators are tested against the handbook’s rules and the worked example that NHS Employers publishes.</p>
-<p>We did not find an official calculator to compare our salary sacrifice, car and employer cost pages with. We test them against sums worked out from the published tax and National Insurance rates.</p>
+<h2>How we test the sums</h2><p>GOV.UK publishes the code of its own calculators. We run our <a href="/redundancy-pay-calculator/">redundancy</a>, <a href="/holiday-entitlement-calculator/">holiday</a> and <a href="/maternity-pay-calculator/">maternity</a> sums against its test cases, and our <a href="/statutory-sick-pay-calculator/">sick pay</a> sums against its published daily tables. The site is not published if a test fails.</p>
+<p>The NHS calculators for <a href="/nhs-annual-leave-calculator/">annual leave</a>, <a href="/nhs-redundancy-calculator/">redundancy</a> and <a href="/nhs-maternity-pay-calculator/">maternity pay</a> are tested against the handbook’s rules and the worked example that NHS Employers publishes.</p>
+<p>We did not find an official calculator to compare our <a href="/salary-sacrifice-calculator/">salary sacrifice</a>, <a href="/car-salary-sacrifice-calculator/">car</a> and <a href="/employer-cost-calculator/">employer cost</a> pages with. We test them against sums worked out from the published tax and National Insurance rates.</p>
 <h2>Proposed rates</h2><p>Some April 2027 rates are government proposals. We mark them as proposed until they are final.</p>
 <h2>What the results leave out</h2><p>The results are before tax. They show the legal minimum, not extra pay in your contract. They cannot decide a dispute. If your employer’s figure is different, ask them to show how they worked it out.</p></article></div>`,
 }));
@@ -204,7 +218,7 @@ if (cfg.contactEmail) write('contact', layout({
 writeFileSync(`${out}/404.html`, layout({ slug: '404', noindex: true, title: `Page not found | ${cfg.name}`, description: 'This page does not exist.', main: `<div class="head plain"><div class="wrap"><h1>Page not found</h1><p class="lead">The page may have moved. Pick a calculator below, or go to the <a href="/">home page</a>.</p></div></div><div class="wrap"><div class="group-head"><h2>Calculators</h2></div>${cards(pages)}</div>` }));
 
 const slugs = ['', ...pages.map((p) => p.slug), ...infoLinks.map(([s]) => s)];
-writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${slugs.map((s) => `<url><loc>${url(s)}</loc><lastmod>${pages.find((p) => p.slug === s)?.checked || cfg.checked}</lastmod></url>`).join('\n')}\n</urlset>\n`);
+writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${slugs.map((s) => `<url><loc>${url(s)}</loc><lastmod>${cfg.updated}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(`${out}/robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${base}/sitemap.xml\n`);
 writeFileSync(`${out}/_headers`, `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/assets/app.*\n  Cache-Control: public, max-age=31536000, immutable\n`);
 
@@ -223,6 +237,8 @@ RewriteCond %{REQUEST_URI} !^/\\.well-known/
 RewriteCond %{HTTPS} !=on [OR]
 RewriteCond %{HTTP_HOST} ^www\\. [NC]
 RewriteRule ^ https://${host}%{REQUEST_URI} [R=301,L]
+RewriteCond %{THE_REQUEST} \\s/([^?\\s]*/)?index\\.html[?\\s]
+RewriteRule ^(.*/)?index\\.html$ https://${host}/$1 [R=301,L]
 
 <IfModule mod_headers.c>
   Header set X-Content-Type-Options "nosniff"

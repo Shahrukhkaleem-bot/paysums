@@ -80,6 +80,21 @@ const ex3 = employerCost({ salary: 30000, staff: 3, allowanceClaimed: true });
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const sick = (pay, n) => ssp({ start: '2026-06-01', end: '2026-06-07', pattern: [1, 2, 3, 4, 5].slice(0, n), pay });
 
+// Calculators shown at the end of each page, most useful first.
+const related = {
+  'redundancy-pay-calculator': ['nhs-redundancy-calculator', 'holiday-entitlement-calculator', 'statutory-sick-pay-calculator'],
+  'pro-rata-salary-calculator': ['holiday-entitlement-calculator', 'pension-contribution-calculator', 'nhs-annual-leave-calculator'],
+  'statutory-sick-pay-calculator': ['maternity-pay-calculator', 'holiday-entitlement-calculator', 'employer-cost-calculator'],
+  'maternity-pay-calculator': ['nhs-maternity-pay-calculator', 'statutory-sick-pay-calculator', 'holiday-entitlement-calculator'],
+  'holiday-entitlement-calculator': ['pro-rata-salary-calculator', 'nhs-annual-leave-calculator', 'redundancy-pay-calculator'],
+  'salary-sacrifice-calculator': ['car-salary-sacrifice-calculator', 'pension-contribution-calculator', 'employer-cost-calculator'],
+  'car-salary-sacrifice-calculator': ['salary-sacrifice-calculator', 'pension-contribution-calculator', 'employer-cost-calculator'],
+  'pension-contribution-calculator': ['salary-sacrifice-calculator', 'employer-cost-calculator', 'pro-rata-salary-calculator'],
+  'employer-cost-calculator': ['pension-contribution-calculator', 'salary-sacrifice-calculator', 'redundancy-pay-calculator'],
+  'nhs-annual-leave-calculator': ['nhs-maternity-pay-calculator', 'nhs-redundancy-calculator', 'holiday-entitlement-calculator'],
+  'nhs-redundancy-calculator': ['nhs-annual-leave-calculator', 'nhs-maternity-pay-calculator', 'redundancy-pay-calculator'],
+  'nhs-maternity-pay-calculator': ['nhs-annual-leave-calculator', 'nhs-redundancy-calculator', 'maternity-pay-calculator'],
+};
 export const pages = [
   {
     slug: 'redundancy-pay-calculator',
@@ -114,7 +129,7 @@ ${table('Weeks of statutory redundancy pay', ['Age', ...range(2, 20)], range(18,
 <ul><li>1 week if you have worked there from 1 month to 2 years</li><li>1 week for each year if you have worked there from 2 to 12 years</li><li>12 weeks if you have worked there for 12 years or more</li></ul>
 <p>Your contract may give you more, but it cannot give you less. The £751 limit does not apply to normal notice pay in this calculator: it uses your full weekly pay.</p>
 <h2>Is redundancy pay taxed?</h2>
-<p>Statutory redundancy pay under £30,000 is not taxed. Other money you get when you leave, such as unpaid wages and holiday pay, is treated differently and is usually taxed. If your redundancy payment is more than £30,000, the part above £30,000 is taxed as income.</p>
+<p>Statutory redundancy pay under £30,000 is not taxed. Other money you get when you leave, such as unpaid wages and holiday pay, is treated differently and is usually taxed. To see how much holiday you are owed, use the <a href="/holiday-entitlement-calculator/">holiday entitlement calculator</a>. If your redundancy payment is more than £30,000, the part above £30,000 is taxed as income.</p>
 <h2>Who pays redundancy pay?</h2>
 <p>Your employer pays it. If your employer is insolvent and cannot pay, you can apply to the government’s Redundancy Payments Service instead.</p>
 <h2>When you may not get it</h2>
@@ -157,6 +172,9 @@ ${table('Yearly pay before tax, based on a 5-day full-time week', ['Full-time sa
 <p>People who work regular hours all year get at least 5.6 weeks of paid holiday. Multiply your days a week by 5.6. The legal minimum stops at 28 days, and employers can count bank holidays towards it.</p>
 ${table('Minimum paid holiday a year', ['Days worked a week', 'Holiday days'], [1, 2, 2.5, 3, 4, 5, 6].map((d) => [d, proRata({ salary: 1, fullHours: 1, hours: 1, days: d }).holidayDays]))}
 <p>If your hours change often, or you work only part of the year, holiday builds up at 12.07% of the hours you work. The <a href="/holiday-entitlement-calculator/">holiday entitlement calculator</a> covers this, and people who start or leave part way through the year.</p>
+<p>Work for the NHS? Its holiday is worked out in a different way. Use the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a>.</p>
+<h2>Pro rata pension payments</h2>
+<p>Your workplace pension is worked out on what you actually earn, not on the full-time salary. The <a href="/pension-contribution-calculator/">pension contribution calculator</a> shows what goes in each month.</p>
 <h2>Check it against the minimum wage</h2>
 <p>For people aged 21 and over the minimum is ${gbp(RATES.minimumWage21.april2026)} an hour. It goes up to ${gbp(RATES.minimumWage21.april2027)} on 1 April 2027. The calculator tells you if the salary looks lower than this.</p>`,
     sources: ['holiday', 'wage'],
@@ -192,7 +210,7 @@ ${table('Sick pay for one full week off, 2026 to 2027', ['Weekly pay', 'Weekly r
 <h2>How long it lasts</h2>
 <p>You can get Statutory Sick Pay for up to 28 weeks. Two periods of sickness that are 8 weeks or less apart are linked and count towards the same 28 weeks.</p>
 <h2>Who pays it, and is it taxed?</h2>
-<p>Your employer pays Statutory Sick Pay with your normal wages. Employers cannot normally claim it back from the government. Tax and National Insurance are taken off in the usual way, but you may owe nothing if your total pay is low.</p>
+<p>Your employer pays Statutory Sick Pay with your normal wages. Employers cannot normally claim it back from the government. They can work out their other staff costs with the <a href="/employer-cost-calculator/">employer cost calculator</a>. Tax and National Insurance are taken off in the usual way, but you may owe nothing if your total pay is low.</p>
 <h2>Can you get it if you are self-employed?</h2>
 <p>No. Statutory Sick Pay is only for employees, including some agency workers. If you are self-employed, you may be able to claim Universal Credit or Employment and Support Allowance.</p>
 <h2>How to claim, and what your employer can ask for</h2>
@@ -248,8 +266,8 @@ ${table('Total for 39 weeks at the 2026 to 2027 rate, before tax', ['Average wee
   {
     slug: 'holiday-entitlement-calculator',
     nav: 'Holiday',
-    title: 'Holiday Entitlement Calculator UK: Days, Hours and Pay',
-    description: 'Work out your legal holiday in days and hours. Covers part-time work, starting or leaving mid-year, and 12.07% holiday for irregular or zero hours.',
+    title: 'Holiday Entitlement Calculator UK: Pro Rata Days, Hours',
+    description: 'Work out your legal holiday in days and hours. Covers pro rata part-time holiday, starting or leaving mid-year, and 12.07% for zero hours.',
     h1: 'Holiday entitlement calculator',
     summary: 'Legal minimum holiday for full-time, part-time and zero-hours work.',
     lead: 'See the least paid holiday the law gives you. It works for a full year, part of a year, or hours that change.',
@@ -266,11 +284,15 @@ ${num('earned', 'Pay before tax for those hours', 0, 'Optional. Shows rolled-up 
 <p>Almost all workers in the UK get at least 5.6 weeks of paid holiday a year. If you work 5 days a week, that is <strong>28 days</strong>. This is the most the law requires, even if you work 6 or 7 days.</p>
 <p>Multiply the days you work each week by 5.6:</p>
 ${table('Minimum holiday by days worked', ['Days a week', 'Days of holiday', 'Hours, at 7.5 hours a day'], [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6].map((d) => { const r = holiday({ days: d, hours: d * 7.5 }); return [d, r.days, r.hours]; }))}
-<h2>Part-time holiday entitlement</h2>
-<p>Part-time workers get the same 5.6 weeks, which comes to fewer days. If you work 3 days a week, you get 3 × 5.6 = 16.8 days. An employer can round this up but not down.</p>
+<h2>Pro rata holiday entitlement for part-time workers</h2>
+<p>Part-time workers get the same 5.6 weeks, which comes to fewer days. This is called pro rata holiday. If you work 3 days a week, you get 3 × 5.6 = 16.8 days. An employer can round this up but not down.</p>
+<p><strong>Pro rata holiday = days you work a week × 5.6</strong></p>
+<p>If full-time staff get more than the minimum, work out your share of that instead. For example, full-time staff get 33 days for a 5-day week. If you work 3 days, you get 33 × 3 ÷ 5 = 19.8 days.</p>
 <p>If your working days are different lengths, count your holiday in hours. For example, 22.5 hours a week × 5.6 = 126 hours a year. To see your part-time pay as well, use the <a href="/pro-rata-salary-calculator/">pro rata salary calculator</a>.</p>
 <h2>Do bank holidays count?</h2>
 <p>They can. Your employer may include bank holidays in your 28 days, and does not have to give you those days off. Your contract should say which method it uses. “28 days including bank holidays” meets the legal minimum. “28 days plus bank holidays” is better than the minimum.</p>
+<h3>Bank holidays if you work part time</h3>
+<p>Many bank holidays fall on a Monday, so part-time staff who do not work Mondays can lose out. Many employers avoid this by giving everyone a pro rata share, whichever days they work. If full-time staff get 8 bank holidays and you work 3 days out of 5, your share is 8 × 3 ÷ 5 = 4.8 days.</p>
 <h2>If you start a job part way through the year</h2>
 <p>In your first year, holiday builds up by one twelfth each month. The total is rounded up to the next half day. For example, you work 5 days a week, the leave year starts on 1 April, and you join on 1 September. That leaves 7 months, so you get 28 × 7 ÷ 12, rounded up to <strong>${holiday({ days: 5, hours: 37.5, year: 'start', yearStart: '2026-04-01', date: '2026-09-01' }).days} days</strong>.</p>
 <h2>Holiday entitlement when leaving a job</h2>
@@ -518,7 +540,7 @@ ${table('Annual leave in hours by contract, England', ['Hours a week', 'Under 5 
 <p>Your higher leave starts from the date you reach the service point. If that is part way through the year, work out each part separately. Enter the months before the change, then the months after it, and add the two results.</p>
 <h2>Starting or leaving mid-year</h2>
 <p>Enter the number of months you will work in this leave year. Some employers count days instead of months, so their figure can be slightly different.</p>
-<p>For the legal minimum outside the NHS, use the <a href="/holiday-entitlement-calculator/">holiday entitlement calculator</a>.</p>`,
+<p>For the legal minimum outside the NHS, use the <a href="/holiday-entitlement-calculator/">holiday entitlement calculator</a>. If your hours are changing, the <a href="/pro-rata-salary-calculator/">pro rata salary calculator</a> shows your new pay.</p>`,
     sources: ['nhs', 'scotLeave', 'scotHours', 'walesLeave', 'bank'],
   },
   {
@@ -555,6 +577,7 @@ ${table('Full-time staff at the top of the band, England 2026 to 2027, before ta
 <p>You can lose the payment if you take suitable NHS work that starts within 4 weeks of your job ending, or turn down suitable NHS work without a good reason. You can also lose it if you leave before your notice ends without agreement.</p>
 <h2>Voluntary redundancy and MARS</h2>
 <p>A mutually agreed resignation scheme (MARS) is not redundancy. Each scheme sets its own payment, so this calculator does not cover it. Local voluntary redundancy schemes can also have their own terms, so check your offer.</p>
+<p>If you have a car through your trust, check what you would pay to hand it back early. The <a href="/car-salary-sacrifice-calculator/">car salary sacrifice calculator</a> page explains how these schemes work.</p>
 <h2>Taking your pension early</h2>
 <p>If you have reached the minimum pension age and have 2 years of membership, you may be able to use your redundancy payment towards taking your NHS pension early. Ask your employer for a written estimate before you decide.</p>
 <p>Not in the NHS? Use the <a href="/redundancy-pay-calculator/">redundancy calculator</a> for the legal minimum.</p>`,
@@ -591,7 +614,9 @@ ${table('Full-time staff at the top of the band, England, at 2026 to 2027 rates,
 <h2>NHS Scotland</h2>
 <p>NHS Scotland has its own policy. Use its <a href="https://workforce.nhs.scot/calculators/maternity-leave-calculator/">official maternity leave calculator</a>.</p>
 <h2>Annual leave while you are away</h2>
-<p>You keep building up annual leave during maternity leave. To see how much, use the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a>.</p>`,
+<p>You keep building up annual leave during maternity leave. To see how much, use the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a>.</p>
+<h2>NHS lease cars and salary sacrifice</h2>
+<p>Salary sacrifice lowers your pay, so it can also lower your maternity pay. This includes a car from an NHS scheme. See the <a href="/car-salary-sacrifice-calculator/">car salary sacrifice calculator</a>, and ask your payroll team how your trust handles it.</p>`,
     sources: ['nhs', 'smp', 'rates', 'next'],
   },
-].map((p) => ({ ...p, sources: p.sources.map((k) => src[k]) }));
+].map((p) => ({ ...p, related: related[p.slug], sources: p.sources.map((k) => src[k]) }));
