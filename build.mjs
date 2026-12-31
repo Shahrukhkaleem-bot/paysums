@@ -134,7 +134,7 @@ write('privacy', layout({
   main: `<article class="copy"><h1>Privacy</h1>
 <p class="lead">What you type into a calculator stays on your device. It is not sent to us or saved.</p>
 <h2>Cookies and adverts</h2><p>This site does not set cookies, show adverts or use visitor tracking. If that changes, we will update this page first and ask for your consent where the law requires it.</p>
-<h2>Server records</h2><p>The company that hosts this site may keep short technical records, such as IP addresses, to deliver pages and stop abuse.</p>
+${cfg.contactEmail ? '<h2>If you email us</h2><p>We receive your email address and whatever you write. Please leave out personal details we do not need, such as your National Insurance number.</p>\n' : ''}<h2>Server records</h2><p>The company that hosts this site may keep short technical records, such as IP addresses, to deliver pages and stop abuse.</p>
 <h2>Links to other sites</h2><p>Our source links go to other sites, which have their own privacy rules.</p></article>`,
 }));
 
