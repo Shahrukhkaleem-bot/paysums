@@ -11,9 +11,11 @@ The domain is chosen: `https://paysums.co.uk` is set as `baseUrl`, so builds are
 5. Before turning on AdSense, update the privacy page and add a consent tool for UK visitors.
 
 ## Updating the live site
-Push to `main`. GitHub Actions runs the tests, builds, and uploads `dist/` to the `paysums.co.uk` folder on the Namecheap hosting. If a test fails, the live site does not change.
-It needs two repository secrets, `FTP_USERNAME` and `FTP_PASSWORD`, for an FTP account limited to that folder. It never deletes files on the server, so remove a dropped page there by hand.
-By hand instead: `npm run build`, `python pack.py`, then upload and extract `paysums-upload.zip` in File Manager.
+Push to `main`. Every 5 minutes the Namecheap hosting looks for a new commit, runs the tests, builds, and copies the result to the `paysums.co.uk` folder. If a test fails, the live site does not change.
+- The hosting runs its own copy of `server/deploy.sh`, at `~/paysums-deploy/deploy.sh`. After changing the script here, copy it there by hand.
+- `~/paysums-deploy/deploy.log` lists every deploy, and `build.log` holds the last test and build output.
+- A page dropped from the build stays on the server until it is deleted there by hand.
+- By hand instead: `npm run build`, `python pack.py`, then upload and extract `paysums-upload.zip` in File Manager.
 
 ## Every April
 Update `RATES` in `src/calc.js`, the figures written in `src/pages.mjs` and `src/ui.js`, and `checked` in `site.config.json`. Remove "proposed" once rates are final.
