@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity } from '../src/calc.js';
+import { redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity, incomeTax, employeeNi, employerNi, loanRepayment, salarySacrifice } from '../src/calc.js';
 
 // Expected values marked (gov) come from the tests in GOV.UK's own open source calculators.
 test('redundancy matches the GOV.UK test cases (gov)', () => {
@@ -132,4 +132,35 @@ test('NHS maternity: full pay, half plus SMP capped at full pay, then SMP', () =
   assert.deepEqual([0, 7, 8, 25, 26, 38].map((i) => r.weeks[i].amount), [800, 800, 594.32, 594.32, 194.32, 194.32]);
   assert.equal(r.total, 19623.92);
   assert.equal(nhsMaternity({ due: '2026-07-15', start: '2026-06-29', pay: 300, rates }).weeks[10].amount, 300);
+});
+
+test('income tax, National Insurance and loans match sums worked out by hand from the published bands', () => {
+  assert.equal(incomeTax(12570), 0);
+  assert.equal(incomeTax(35000), 4486);
+  assert.equal(incomeTax(50270), 7540);
+  assert.equal(incomeTax(110000), 33432); // allowance cut to 7,570
+  assert.equal(incomeTax(150000), 53703); // no allowance
+  assert.equal(incomeTax(35000, 'scotland'), 4501.07);
+  assert.equal(incomeTax(75000, 'scotland'), Number((753.73 + 2597.8 + 2968.56 + 13161.96).toFixed(2)));
+  assert.equal(employeeNi(35000), 1794.4);
+  assert.equal(employeeNi(60000), 3210.6);
+  assert.equal(employerNi(35000), 4500);
+  assert.equal(loanRepayment(42000, '1'), 1359); // GOV.UK example
+  assert.equal(loanRepayment(20000, '1'), 0);
+});
+test('salary sacrifice: pension, car, high earners and the 2029 limit', () => {
+  const p = salarySacrifice({ salary: 35000, amount: 5, unit: 'percent', share: 1 });
+  assert.deepEqual([p.given, p.taxSaved, p.niSaved, p.saved, p.drop, p.employerSaved, p.added], [1750, 350, 140, 490, 1260, 262.5, 262.5]);
+  assert.equal(p.before, 28719.6);
+  assert.equal(p.after, 27459.6);
+  assert.equal(p.ni2029, 0);
+  const c = salarySacrifice({ salary: 50000, amount: 500, unit: 'month', type: 'car', listPrice: 35000 });
+  assert.deepEqual([c.benefit, c.taxSaved, c.niSaved, c.carTax, c.drop], [1400, 1200, 480, 280, 4600]);
+  const h = salarySacrifice({ salary: 110000, amount: 10000 });
+  assert.deepEqual([h.taxSaved, h.niSaved, h.allowanceGain, h.ni2029], [6000, 200, 5000, 160]);
+  const loan = salarySacrifice({ salary: 35000, amount: 1000, loan: '2' });
+  assert.equal(loan.loanLess, 90);
+  assert.equal(loan.drop, 630);
+  assert.equal(salarySacrifice({ salary: 35000, amount: 5000 }).ni2029, 240);
+  assert.equal(salarySacrifice({ salary: 24784.5, amount: 1000, hours: 37.5 }).hourly, 12.2);
 });

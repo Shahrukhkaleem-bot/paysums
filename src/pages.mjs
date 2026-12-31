@@ -1,4 +1,4 @@
-import { RATES, redundancy, redundancyWeeks, proRata, ssp, maternity, holiday, nhsLeave, nhsRedundancy, nhsMaternity } from './calc.js';
+import { RATES, redundancy, redundancyWeeks, proRata, ssp, maternity, holiday, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice } from './calc.js';
 import { gbp, gbp0, day } from './ui.js';
 
 const GOV = 'https://www.gov.uk/';
@@ -27,7 +27,19 @@ Object.assign(src, {
   scotHours: ['https://www.publications.scot.nhs.uk/files/pcs-afc-2026-02.pdf', 'NHS Scotland 36-hour week'],
   walesLeave: ['https://heiw.nhs.wales/files/key-documents/policies/human-resources-policies/heiw-annual-leave-and-bank-holiday-policy-v1-pdf/', 'NHS Wales annual leave policy (HEIW)'],
 });
-const money = ['pay', 'salary', 'earned'];
+const money = ['pay', 'salary', 'earned', 'listPrice'];
+Object.assign(src, {
+  sac: [GOV + 'guidance/salary-sacrifice-and-the-effects-on-paye', 'Salary sacrifice for employers'],
+  it: [GOV + 'income-tax-rates', 'Income Tax rates and Personal Allowances'],
+  scotTax: [GOV + 'scottish-income-tax', 'Income Tax in Scotland'],
+  sac2029: [GOV + 'government/publications/salary-sacrifice-reform-for-pension-contributions-effective-from-6-april-2029/salary-sacrifice-reform-for-pension-contributions', 'Salary sacrifice reform for pension contributions'],
+  sacAct: ['https://www.legislation.gov.uk/ukpga/2026/15', 'National Insurance Contributions (Employer Pensions Contributions) Act 2026'],
+  ev: [GOV + 'guidance/company-car-benefit-the-appropriate-percentage-480-appendix-2', 'Company car tax percentages'],
+  evFuture: [GOV + 'government/publications/budget-2026-overview-of-tax-legislation-and-rates-ootlar/annex-a-rates-and-allowances', 'Budget 2026: rates and allowances'],
+  loan: [GOV + 'repaying-your-student-loan/what-you-pay', 'Student loan repayments'],
+  childBen: [GOV + 'child-benefit-tax-charge', 'High Income Child Benefit Charge'],
+  penRelief: [GOV + 'tax-on-your-private-pension/pension-tax-relief', 'Tax relief on pension payments'],
+});
 const num = (name, label, value, hint = '', extra = '') => {
   const input = `<input id="${name}" name="${name}" data-type="number" inputmode="decimal" autocomplete="off" value="${value}"${extra}>`;
   return `<div><label for="${name}">${label}${hint && `<span class="hint">${hint}</span>`}</label>${money.includes(name) ? `<span class="money">${input}</span>` : input}</div>`;
@@ -45,6 +57,9 @@ const exPro = proRata({ salary: 30000, fullHours: 37.5, hours: 22.5, days: 3 });
 const exTerm = proRata({ salary: 26000, fullHours: 37, hours: 37, weeks: 44, days: 5 });
 const exSmp = maternity({ due: '2027-06-16', start: '2027-05-31', pay: 520 });
 const month = (weekly) => gbp((weekly * 52) / 12);
+const exSac = salarySacrifice({ salary: 35000, amount: 5, unit: 'percent' });
+const exCar = salarySacrifice({ salary: 50000, amount: 500, unit: 'month', type: 'car', listPrice: 35000 });
+const ex100 = salarySacrifice({ salary: 110000, amount: 10000 });
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const sick = (pay, n) => ssp({ start: '2026-06-01', end: '2026-06-07', pattern: [1, 2, 3, 4, 5].slice(0, n), pay });
 
@@ -196,6 +211,7 @@ ${table('Sick pay for one full week off, 2026 to 2027', ['Weekly pay', 'Weekly r
 <p>After the first 6 weeks, £194.32 a week works out at about ${month(194.32)} a month before tax. Your payslip can vary, because months have different numbers of weeks.</p>
 <h2>Who pays maternity pay, and is it taxed?</h2>
 <p>Your employer pays Statutory Maternity Pay in the same way as your wages. It can usually claim most of the cost back from the government. Tax and National Insurance are taken off as normal.</p>
+<p>If you use <a href="/salary-sacrifice-calculator/">salary sacrifice</a>, your maternity pay is based on your lower salary, so it can be less.</p>
 <h2>Maternity pay if you are self-employed</h2>
 <p>Statutory Maternity Pay is only for employees. If you are self-employed you may get Maternity Allowance for up to 39 weeks. It is between £27 and £194.32 a week, depending on your National Insurance record.</p>
 <h2>Maternity pay from April 2027</h2>
@@ -253,6 +269,60 @@ ${table('Minimum holiday by days worked', ['Days a week', 'Days of holiday', 'Ho
 <p>If you get 28 days, you can carry over up to 8 of them if your contract allows it. You can carry over more if you could not take your holiday because of sickness or family leave.</p>
 <p>Work for the NHS? You get more than the legal minimum. Use the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a>.</p>`,
     sources: ['holiday', 'holcalc', 'holpay'],
+  },
+  {
+    slug: 'salary-sacrifice-calculator',
+    nav: 'Salary sacrifice',
+    checked: '2026-12-31',
+    title: 'Salary Sacrifice Calculator UK 2026/27: Pension and Car',
+    description: 'See how much tax and National Insurance salary sacrifice saves you, and your new take-home pay. For pensions, electric cars and cycle to work.',
+    h1: 'Salary sacrifice calculator',
+    summary: 'Tax and National Insurance saved on a pension, electric car or bike, and your new take-home pay.',
+    lead: 'Find out how much tax and National Insurance you save, and what happens to your take-home pay. It works for pensions, electric cars and bikes.',
+    calc: 'salarySacrifice',
+    example: { type: 'pension', salary: 35000, amount: 5, unit: 'percent', listPrice: 35000, nation: 'uk', loan: 'none', share: '0', hours: 37.5 },
+    form: `${select('type', 'What you get in return', [['pension', 'Money in my pension'], ['car', 'An electric car'], ['bike', 'A bike (cycle to work)']], 'pension')}
+${num('salary', 'Yearly salary before tax', 35000)}
+<div class="pair">${num('amount', 'Pay you give up', 5)}${select('unit', 'That is', [['percent', '% of salary'], ['month', '£ a month'], ['year', '£ a year']], 'percent')}</div>
+<div data-when="type:car" hidden>${num('listPrice', 'Car’s list price (P11D value)', 35000, 'Your scheme can tell you this. It sets the tax on the car.')}</div>
+<div class="pair">${select('nation', 'Where you live', [['uk', 'England, Wales or NI'], ['scotland', 'Scotland']], 'uk')}${num('hours', 'Hours you work a week', 37.5)}</div>
+${select('loan', 'Student loan', [['none', 'None'], ['1', 'Plan 1'], ['2', 'Plan 2'], ['4', 'Plan 4'], ['5', 'Plan 5'], ['pg', 'Postgraduate loan']], 'none')}
+<div data-when="type:pension">${select('share', 'Does your employer add its own saving to your pension?', [['0', 'No, or I do not know'], ['0.5', 'Yes, half of it'], ['1', 'Yes, all of it']], '0')}</div>`,
+    button: 'Work out my saving',
+    body: `<h2>What is salary sacrifice?</h2>
+<p>You agree to a lower salary, and your employer gives you something else instead. Usually that is money in your pension, a car or a bike. You pay Income Tax and National Insurance on the lower salary, so you pay less of both.</p>
+<p>It changes your contract, so your employer has to offer it and you have to agree. Some employers call it salary exchange or a SMART pension.</p>
+<h2>How the saving is worked out</h2>
+<p>For each £100 of pay you give up in 2026 to 2027, you save:</p>
+${table('Saving on each £100 of pay given up', ['Your yearly salary', 'Income Tax', 'National Insurance', 'You save'], [['£12,571 to £50,270', '£20', '£8', '£28'], ['£50,271 to £100,000', '£40', '£2', '£42'], ['£100,001 to £125,140', '£60', '£2', '£62'], ['Over £125,140', '£45', '£2', '£47']])}
+<p>These are for England, Wales and Northern Ireland. If the amount you give up crosses from one row into another, part of it is saved at each rate. The calculator does this for you.</p>
+<h3>Example</h3>
+<p>Priya earns £35,000 and gives up 5% of it, which is ${gbp0(exSac.given)} a year. Income Tax falls by ${gbp0(exSac.taxSaved)} and National Insurance by ${gbp0(exSac.niSaved)}. So ${gbp0(exSac.given)} goes into Priya’s pension, but take-home pay falls by only <strong>${gbp0(exSac.drop)}</strong> a year, or ${gbp0(exSac.drop / 12)} a month.</p>
+<h2>Pension salary sacrifice: how much could you save?</h2>
+<p>This table shows someone giving up 5% of their salary for their pension.</p>
+${table('Giving up 5% of salary, 2026 to 2027', ['Salary', 'Into pension', 'You save', 'You save (Scotland)', 'Take-home falls by'], [25000, 30000, 35000, 40000, 50000, 60000, 80000, 110000].map((salary) => { const r = salarySacrifice({ salary, amount: 5, unit: 'percent' }); return [gbp0(salary), gbp0(r.given), gbp0(r.saved), gbp0(salarySacrifice({ salary, amount: 5, unit: 'percent', nation: 'scotland' }).saved), gbp0(r.drop)]; }))}
+<p>The last column is for England, Wales and Northern Ireland.</p>
+<h3>Is it better than paying into a pension the normal way?</h3>
+<p>You get Income Tax relief on pension payments either way. What salary sacrifice adds is the National Insurance saving. That is 8% of the pay you give up between £12,570 and £50,270, and 2% above that.</p>
+<p>Your employer also saves 15% National Insurance. Some employers add part or all of that to your pension, so it is worth asking.</p>
+<h2>Electric car salary sacrifice</h2>
+<p>You give up pay to cover the cost of the car, and pay tax on having it. For a fully electric car in 2026 to 2027, 4% of the list price counts as income. The rate goes up to 5% in 2027 to 2028, 7% in 2028 to 2029 and 9% in 2029 to 2030.</p>
+<p>For example, you earn £50,000, give up £500 a month, and choose a car with a list price of £35,000. You save ${gbp0(exCar.taxSaved)} in Income Tax and ${gbp0(exCar.niSaved)} in National Insurance, and pay ${gbp0(exCar.carTax)} in tax on the car. The £500 a month costs you <strong>${gbp0(exCar.drop / 12)}</strong> a month.</p>
+<p>Use the car option only for fully electric cars. Petrol, diesel and hybrid cars are taxed at higher rates. Before you sign, ask what you would pay if you left your job early.</p>
+<h2>Cycle to work</h2>
+<p>There is normally no tax to pay on a bike or safety equipment from a cycle to work scheme. You save Income Tax and National Insurance on all the pay you give up. Ask your employer what it costs to keep the bike at the end.</p>
+<h2>Salary sacrifice changes in April 2029</h2>
+<p>From 6 April 2029, only the first £2,000 a year you give up for your pension will be free of National Insurance. You and your employer will pay it on anything above that. This became law in April 2026.</p>
+<ul><li>You will still save Income Tax on the full amount.</li><li>If you give up £2,000 a year or less, nothing changes.</li><li>Nothing changes before April 2029.</li></ul>
+${table('Extra National Insurance a year from April 2029, at today’s rates', ['Salary', 'Giving up £3,000', 'Giving up £5,000', 'Giving up £10,000'], [35000, 45000, 60000, 80000].map((salary) => [gbp0(salary), ...[3000, 5000, 10000].map((amount) => gbp0(salarySacrifice({ salary, amount }).ni2029))]))}
+<h2>If you earn over £100,000</h2>
+<p>You lose £1 of your tax-free Personal Allowance for every £2 you earn over £100,000. Giving up pay between £100,000 and £125,140 gets that allowance back, so the saving is much bigger. For example, someone on £110,000 who gives up £10,000 saves <strong>${gbp0(ex100.saved)}</strong>.</p>
+<p>A lower income can also reduce the Child Benefit charge, which starts at £60,000. The calculator does not include this.</p>
+<h2>What to check before you agree</h2>
+<ul><li><strong>Minimum wage.</strong> Your pay cannot fall below it. This rules out salary sacrifice for many people on low pay.</li><li><strong>Maternity and sick pay.</strong> These depend on your average pay, so a lower salary can reduce them. Check with the <a href="/maternity-pay-calculator/">maternity pay calculator</a> or the <a href="/statutory-sick-pay-calculator/">sick pay calculator</a>.</li><li><strong>Redundancy pay and overtime.</strong> Ask which salary your employer uses, the old one or the new one.</li><li><strong>Mortgages.</strong> Some lenders look at the lower salary.</li><li><strong>State Pension.</strong> If your pay falls below £6,708 a year, you may stop building up a record for it.</li></ul>
+<h2>What this calculator assumes</h2>
+<p>It treats this job as your only income, with the standard Personal Allowance and the same pay all year. Your payslip can differ by a few pence. It does not take off pension payments you already make.</p>`,
+    sources: ['sac', 'rates', 'it', 'scotTax', 'sac2029', 'sacAct', 'ev', 'evFuture', 'loan', 'childBen', 'penRelief'],
   },
   {
     slug: 'nhs-annual-leave-calculator',

@@ -221,3 +221,56 @@ export function nhsMaternity(input) {
     statutoryOnly: base.total, serviceBy: addDays(base.earliestLeave, -365),
   };
 }
+
+// 2026 to 2027 Income Tax, National Insurance and student loan figures, all yearly.
+export const TAX = {
+  allowance: 12570,
+  taperFrom: 100000,
+  // [top of band above the Personal Allowance, rate]
+  bands: {
+    uk: [[37700, 0.2], [125140, 0.4], [Infinity, 0.45]],
+    scotland: [[3967, 0.19], [16956, 0.2], [31092, 0.21], [62430, 0.42], [125140, 0.45], [Infinity, 0.48]],
+  },
+  ni: { from: 12570, upper: 50270, main: 0.08, above: 0.02 },
+  employerNi: { from: 5000, rate: 0.15 },
+  loans: { 1: [26900, 0.09], 2: [29385, 0.09], 4: [33795, 0.09], 5: [25000, 0.09], pg: [21000, 0.06] },
+  electricCar: 0.04,
+  pensionNiLimit2029: 2000,
+};
+export const allowance = (income) => Math.max(0, TAX.allowance - Math.floor(Math.max(0, income - TAX.taperFrom) / 2));
+export function incomeTax(income, nation = 'uk') {
+  const taxable = Math.max(0, income - allowance(income));
+  let tax = 0, low = 0;
+  for (const [top, rate] of TAX.bands[nation]) {
+    if (taxable > low) tax += (Math.min(taxable, top) - low) * rate;
+    low = top;
+  }
+  return round(tax, 2);
+}
+export const employeeNi = (pay) => round(
+  Math.max(0, Math.min(pay, TAX.ni.upper) - TAX.ni.from) * TAX.ni.main + Math.max(0, pay - TAX.ni.upper) * TAX.ni.above, 2);
+export const employerNi = (pay) => round(Math.max(0, pay - TAX.employerNi.from) * TAX.employerNi.rate, 2);
+export const loanRepayment = (pay, plan) => (TAX.loans[plan] ? round(Math.max(0, pay - TAX.loans[plan][0]) * TAX.loans[plan][1], 2) : 0);
+
+export function salarySacrifice({ salary, amount, unit = 'year', type = 'pension', nation = 'uk', loan = 'none', listPrice = 0, share = 0, hours = 37.5 }) {
+  const given = round(unit === 'percent' ? (salary * amount) / 100 : unit === 'month' ? amount * 12 : amount, 2);
+  const pay = round(salary - given, 2);
+  const benefit = type === 'car' ? Math.floor(listPrice * TAX.electricCar) : 0;
+  const taxSaved = round(incomeTax(salary, nation) - incomeTax(pay, nation), 2);
+  const carTax = round(incomeTax(pay + benefit, nation) - incomeTax(pay, nation), 2);
+  const niSaved = round(employeeNi(salary) - employeeNi(pay), 2);
+  const loanLess = round(loanRepayment(salary, loan) - loanRepayment(pay, loan), 2);
+  const before = round(salary - incomeTax(salary, nation) - employeeNi(salary) - loanRepayment(salary, loan), 2);
+  const drop = round(given - taxSaved - niSaved - loanLess + carTax, 2);
+  const employerSaved = round(employerNi(salary) - employerNi(pay), 2);
+  const added = type === 'pension' ? round(employerSaved * share, 2) : 0;
+  const limit = TAX.pensionNiLimit2029;
+  return {
+    given, pay, benefit, taxSaved, carTax, niSaved, loanLess, before, drop, employerSaved, added,
+    after: round(before - drop, 2),
+    saved: round(taxSaved + niSaved - carTax, 2),
+    allowanceGain: allowance(pay + benefit) - allowance(salary),
+    hourly: round(pay / 52 / hours, 2),
+    ni2029: type === 'pension' && given > limit ? round(employeeNi(salary - limit) - employeeNi(pay), 2) : 0,
+  };
+}

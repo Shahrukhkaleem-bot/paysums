@@ -1,6 +1,6 @@
 import {
   RATES, NHS, toDate, validIso, addDays, redundancy, proRata, ssp, maternity,
-  holiday, irregularHoliday, inLeaveYear, nhsLeave, nhsRedundancy, nhsMaternity,
+  holiday, irregularHoliday, inLeaveYear, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice,
 } from './calc.js';
 
 export const gbp = (n) => '£' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -160,6 +160,34 @@ export const calculators = {
       ['The same in hours', hrs(r.hours)],
       ['Average working day', hrs(Math.round((v.hours / v.days) * 100) / 100)],
       ...(v.year === 'full' ? [['In weeks', v.days > 5 ? Math.round((28 / v.days) * 100) / 100 : 5.6]] : [['Share of the leave year', (r.fraction * 100).toFixed(1) + '%']]),
+    ], notes) };
+  },
+
+  salarySacrifice(v) {
+    if (!(v.salary > 0)) return fail('salary', 'Enter your yearly salary before tax, for example 35000.');
+    if (!(v.amount > 0)) return fail('amount', 'Enter how much pay you will give up.');
+    if (v.type === 'car' && !(v.listPrice > 0)) return fail('listPrice', 'Enter the car’s list price, for example 35000.');
+    if (!(v.hours > 0 && v.hours <= 80)) return fail('hours', 'Enter your weekly hours from 1 to 80.');
+    const r = salarySacrifice({ ...v, share: Number(v.share) });
+    if (r.pay <= 0) return fail('amount', 'This is all of your salary or more. Enter a smaller amount.');
+    const pension = v.type === 'pension';
+    const notes = [];
+    if (r.hourly < RATES.minimumWage21.april2026) notes.push(`<strong>This may not be allowed.</strong> It would leave you with ${gbp(r.hourly)} an hour. Your pay cannot go below the minimum wage, which is ${gbp(RATES.minimumWage21.april2026)} if you are 21 or over.`);
+    if (r.saved <= 0) notes.push('You save no tax or National Insurance at this level of pay.');
+    if (r.allowanceGain > 0) notes.push(`Your tax-free Personal Allowance goes up by ${gbp0(r.allowanceGain)}, because your income over £100,000 falls.`);
+    if (r.ni2029) notes.push(`From 6 April 2029 you will pay National Insurance on the part above £2,000 a year. At today’s rates that is ${gbp(r.ni2029)} a year.`);
+    if (pension && r.given + r.added > 60000) notes.push('This is above the usual £60,000 a year limit for tax relief on pension saving.');
+    if (r.loanLess) notes.push('A smaller student loan repayment is not a saving. You still owe the money.');
+    return { html: slip('Tax and National Insurance you save a year', gbp(Math.max(0, r.saved)), [
+      ['Pay you give up', gbp(r.given)],
+      ['Income Tax saved', gbp(r.taxSaved)],
+      ['National Insurance saved', gbp(r.niSaved)],
+      ...(r.carTax ? [['Tax to pay on the car', gbp(r.carTax)]] : []),
+      ...(r.loanLess ? [['Less student loan repaid', gbp(r.loanLess)]] : []),
+      ['Take-home pay falls by', `${gbp(r.drop / 12)} a month`],
+      ['Take-home pay before', `${gbp(r.before / 12)} a month`],
+      ['Take-home pay after', `${gbp(r.after / 12)} a month`],
+      ...(pension ? [['Goes into your pension', `${gbp(r.given + r.added)} a year`], ['National Insurance your employer saves', gbp(r.employerSaved)]] : []),
     ], notes) };
   },
 
