@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity, incomeTax, employeeNi, employerNi, loanRepayment, salarySacrifice } from '../src/calc.js';
+import { redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity, incomeTax, employeeNi, employerNi, loanRepayment, salarySacrifice, pensionContribution, employerCost } from '../src/calc.js';
 
 // Expected values marked (gov) come from the tests in GOV.UK's own open source calculators.
 test('redundancy matches the GOV.UK test cases (gov)', () => {
@@ -163,4 +163,29 @@ test('salary sacrifice: pension, car, high earners and the 2029 limit', () => {
   assert.equal(loan.drop, 630);
   assert.equal(salarySacrifice({ salary: 35000, amount: 5000 }).ni2029, 240);
   assert.equal(salarySacrifice({ salary: 24784.5, amount: 1000, hours: 37.5 }).hourly, 12.2);
+});
+
+test('pension contributions match the GOV.UK examples', () => {
+  // GOV.UK: you put in 40, tax relief 10, employer 30, total 80
+  const g = pensionContribution({ salary: 1000, employee: 5, employer: 3, basis: 'all', method: 'source' });
+  assert.deepEqual([g.drop, g.added, g.company, g.total], [40, 10, 30, 80]);
+  // GOV.UK: earning 60,270 and paying 12,000 (15,000 with relief), claim 20% of 10,000
+  const c = pensionContribution({ salary: 60270, employee: (15000 / 60270) * 100, employer: 0, basis: 'all', method: 'source' });
+  assert.deepEqual([c.own, c.claim], [15000, 2000]);
+  const n = pensionContribution({ salary: 30000, employee: 5, employer: 3 });
+  assert.deepEqual([n.base, n.own, n.company, n.total, n.drop], [23760, 1188, 712.8, 1900.8, 950.4]);
+  assert.equal(pensionContribution({ salary: 90000, employee: 5, employer: 3 }).base, 44030);
+  assert.equal(pensionContribution({ salary: 11000, employee: 5, employer: 3 }).taxSaved, 0);
+  const s = pensionContribution({ salary: 35000, employee: 5, employer: 3, basis: 'all', method: 'sacrifice' });
+  assert.equal(s.drop, salarySacrifice({ salary: 35000, amount: 1750 }).drop);
+});
+test('employer cost: National Insurance, pension, allowance and lower-rate staff', () => {
+  const r = employerCost({ salary: 30000 });
+  assert.deepEqual([r.ni, r.pensionCost, r.total, r.above], [3750, 712.8, 34462.8, 14.9]);
+  assert.equal(r.hourly, 19.81); // 34,462.80 / (46.4 x 37.5)
+  const three = employerCost({ salary: 30000, staff: 3, allowanceClaimed: true });
+  assert.deepEqual([three.ni, three.relief, three.total], [11250, 10500, 92888.4]);
+  assert.equal(employerCost({ salary: 30000, category: 'reduced' }).ni, 0);
+  assert.equal(employerCost({ salary: 60270, category: 'reduced' }).ni, 1500);
+  assert.equal(employerCost({ salary: 4000, allowanceClaimed: true }).ni, 0);
 });

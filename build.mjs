@@ -33,13 +33,15 @@ const shapes = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
   calendar: '<path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V7M15.5 3.5V7M9 15.2l2 2 4-4"/>',
   swap: '<path d="M4 8.5h15M15 4.5l4 4-4 4M20 15.5H5M9 11.5l-4 4 4 4"/>',
+  pot: '<path d="M4 12h16l-1.6 8H5.6zM12 12V3M8.5 6.5 12 3l3.5 3.5"/>',
+  people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2.2.8 3.5 2.8 3.5 5.5"/>',
   tick: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.7 2.7L16 9.5"/>',
   mail: '<path d="M3.5 6h17v12.5h-17zM4 6.5l8 6.5 8-6.5"/>',
 };
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${shapes[name]}</svg>`;
 const pageIcon = {
   'redundancy-pay-calculator': 'case', 'pro-rata-salary-calculator': 'clock', 'statutory-sick-pay-calculator': 'sick', 'maternity-pay-calculator': 'baby',
-  'holiday-entitlement-calculator': 'sun', 'salary-sacrifice-calculator': 'swap', 'nhs-annual-leave-calculator': 'calendar', 'nhs-redundancy-calculator': 'case', 'nhs-maternity-pay-calculator': 'baby',
+  'holiday-entitlement-calculator': 'sun', 'salary-sacrifice-calculator': 'swap', 'pension-contribution-calculator': 'pot', 'employer-cost-calculator': 'people', 'nhs-annual-leave-calculator': 'calendar', 'nhs-redundancy-calculator': 'case', 'nhs-maternity-pay-calculator': 'baby',
 };
 const nhs = pages.filter((p) => p.slug.startsWith('nhs-'));
 const general = pages.filter((p) => !nhs.includes(p));
@@ -145,10 +147,10 @@ ${cards([...(nhs.includes(p) ? [...nhs, ...general] : [...general, ...nhs])].fil
 
 write('', layout({
   slug: '', title: `UK Pay and Leave Calculators 2026/27 | ${cfg.name}`,
-  description: 'Free UK calculators for redundancy, holiday, pro rata salary, salary sacrifice, sick pay and maternity pay, with NHS versions. Checked against official sources.',
+  description: 'Free UK calculators for redundancy, holiday, sick pay, maternity pay, salary sacrifice, pensions and employer costs, with NHS versions. Uses official rates.',
   schema: [{ '@type': 'WebSite', name: cfg.name, url: url(''), inLanguage: 'en-GB' }],
   main: `<div class="hero"><div class="wrap"><div><h1>UK pay and leave calculators</h1>
-<p class="lead">Free calculators for redundancy, holiday, part-time work, salary sacrifice, sickness and maternity leave in the UK, with separate ones for NHS staff. No sign-up, and your details stay on your device.</p>
+<p class="lead">Free calculators for redundancy, holiday, part-time work, sickness, maternity leave and pensions in the UK, with separate ones for NHS staff. No sign-up, and your details stay on your device.</p>
 <p class="go"><a class="btn" href="#calculators">Choose a calculator</a><a class="btn alt" href="#nhs">I work for the NHS</a></p></div>
 <section class="rates"><h2>Rates for 2026 to 2027</h2>
 <div class="scroll" tabindex="0" role="region" aria-label="Main rates"><table><thead><tr><th scope="col">Rate</th><th scope="col">Now</th><th scope="col">From April 2027</th></tr></thead><tbody>
@@ -177,7 +179,7 @@ write('how-we-check', layout({
 <h2>Where the figures come from</h2><p>Rates and rules come from GOV.UK. NHS rules come from the NHS terms and conditions of service handbook, published by NHS Employers. Each calculator lists the exact pages it uses. The last full check was on ${day(cfg.checked)}.</p>
 <h2>How we test the sums</h2><p>GOV.UK publishes the code of its own calculators. We run our redundancy, holiday and maternity sums against its test cases, and our sick pay sums against its published daily tables. The site is not published if a test fails.</p>
 <p>The NHS calculators are tested against the handbook’s rules and the worked example that NHS Employers publishes.</p>
-<p>There is no official salary sacrifice calculator to compare ours with. We test it against sums worked out from the published tax and National Insurance rates.</p>
+<p>We did not find an official calculator to compare our salary sacrifice and employer cost pages with. We test them against sums worked out from the published tax and National Insurance rates.</p>
 <h2>Proposed rates</h2><p>Some April 2027 rates are government proposals. We mark them as proposed until they are final.</p>
 <h2>What the results leave out</h2><p>The results are before tax. They show the legal minimum, not extra pay in your contract. They cannot decide a dispute. If your employer’s figure is different, ask them to show how they worked it out.</p></article></div>`,
 }));

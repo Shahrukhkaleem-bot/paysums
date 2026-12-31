@@ -1,4 +1,4 @@
-import { RATES, redundancy, redundancyWeeks, proRata, ssp, maternity, holiday, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice } from './calc.js';
+import { RATES, redundancy, redundancyWeeks, proRata, ssp, maternity, holiday, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice, pensionContribution, employerCost } from './calc.js';
 import { gbp, gbp0, day } from './ui.js';
 
 const GOV = 'https://www.gov.uk/';
@@ -27,7 +27,7 @@ Object.assign(src, {
   scotHours: ['https://www.publications.scot.nhs.uk/files/pcs-afc-2026-02.pdf', 'NHS Scotland 36-hour week'],
   walesLeave: ['https://heiw.nhs.wales/files/key-documents/policies/human-resources-policies/heiw-annual-leave-and-bank-holiday-policy-v1-pdf/', 'NHS Wales annual leave policy (HEIW)'],
 });
-const money = ['pay', 'salary', 'earned', 'listPrice'];
+const money = ['pay', 'salary', 'earned', 'listPrice', 'other'];
 Object.assign(src, {
   sac: [GOV + 'guidance/salary-sacrifice-and-the-effects-on-paye', 'Salary sacrifice for employers'],
   it: [GOV + 'income-tax-rates', 'Income Tax rates and Personal Allowances'],
@@ -37,6 +37,12 @@ Object.assign(src, {
   ev: [GOV + 'guidance/company-car-benefit-the-appropriate-percentage-480-appendix-2', 'Company car tax percentages'],
   evFuture: [GOV + 'government/publications/budget-2026-overview-of-tax-legislation-and-rates-ootlar/annex-a-rates-and-allowances', 'Budget 2026: rates and allowances'],
   loan: [GOV + 'repaying-your-student-loan/what-you-pay', 'Student loan repayments'],
+  wpen: [GOV + 'workplace-pensions/what-you-your-employer-and-the-government-pay', 'Workplace pensions: what you, your employer and the government pay'],
+  aeBand: [GOV + 'government/publications/review-of-the-automatic-enrolment-earnings-trigger-and-qualifying-earnings-band-for-202627/review-of-the-automatic-enrolment-earnings-trigger-and-qualifying-earnings-band-for-202627', 'Automatic enrolment earnings limits 2026 to 2027'],
+  aeBand27: [GOV + 'government/publications/review-of-the-automatic-enrolment-earnings-trigger-and-qualifying-earnings-band-for-2027-to-2028/review-of-the-automatic-enrolment-earnings-trigger-and-qualifying-earnings-band-for-2027-to-2028', 'Automatic enrolment earnings limits 2027 to 2028'],
+  empAllow: [GOV + 'claim-employment-allowance', 'Employment Allowance'],
+  levy: [GOV + 'guidance/pay-apprenticeship-levy', 'Apprenticeship Levy'],
+  liab: [GOV + 'employers-liability-insurance', 'Employers’ liability insurance'],
   childBen: [GOV + 'child-benefit-tax-charge', 'High Income Child Benefit Charge'],
   penRelief: [GOV + 'tax-on-your-private-pension/pension-tax-relief', 'Tax relief on pension payments'],
 });
@@ -60,6 +66,10 @@ const month = (weekly) => gbp((weekly * 52) / 12);
 const exSac = salarySacrifice({ salary: 35000, amount: 5, unit: 'percent' });
 const exCar = salarySacrifice({ salary: 50000, amount: 500, unit: 'month', type: 'car', listPrice: 35000 });
 const ex100 = salarySacrifice({ salary: 110000, amount: 10000 });
+const exPen = pensionContribution({ salary: 30000, employee: 5, employer: 3 });
+const ex40 = pensionContribution({ salary: 60000, employee: 5, employer: 3, basis: 'all', method: 'source' });
+const exCost = employerCost({ salary: 30000 });
+const ex3 = employerCost({ salary: 30000, staff: 3, allowanceClaimed: true });
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const sick = (pay, n) => ssp({ start: '2026-06-01', end: '2026-06-07', pattern: [1, 2, 3, 4, 5].slice(0, n), pay });
 
@@ -304,7 +314,7 @@ ${table('Giving up 5% of salary, 2026 to 2027', ['Salary', 'Into pension', 'You 
 <p>The last column is for England, Wales and Northern Ireland.</p>
 <h3>Is it better than paying into a pension the normal way?</h3>
 <p>You get Income Tax relief on pension payments either way. What salary sacrifice adds is the National Insurance saving. That is 8% of the pay you give up between £12,570 and £50,270, and 2% above that.</p>
-<p>Your employer also saves 15% National Insurance. Some employers add part or all of that to your pension, so it is worth asking.</p>
+<p>Your employer also saves 15% National Insurance. Some employers add part or all of that to your pension, so it is worth asking. To see what goes in each month under each method, use the <a href="/pension-contribution-calculator/">pension contribution calculator</a>.</p>
 <h2>Electric car salary sacrifice</h2>
 <p>You give up pay to cover the cost of the car, and pay tax on having it. For a fully electric car in 2026 to 2027, 4% of the list price counts as income. The rate goes up to 5% in 2027 to 2028, 7% in 2028 to 2029 and 9% in 2029 to 2030.</p>
 <p>For example, you earn £50,000, give up £500 a month, and choose a car with a list price of £35,000. You save ${gbp0(exCar.taxSaved)} in Income Tax and ${gbp0(exCar.niSaved)} in National Insurance, and pay ${gbp0(exCar.carTax)} in tax on the car. The £500 a month costs you <strong>${gbp0(exCar.drop / 12)}</strong> a month.</p>
@@ -323,6 +333,98 @@ ${table('Extra National Insurance a year from April 2029, at today’s rates', [
 <h2>What this calculator assumes</h2>
 <p>It treats this job as your only income, with the standard Personal Allowance and the same pay all year. Your payslip can differ by a few pence. It does not take off pension payments you already make.</p>`,
     sources: ['sac', 'rates', 'it', 'scotTax', 'sac2029', 'sacAct', 'ev', 'evFuture', 'loan', 'childBen', 'penRelief'],
+  },
+  {
+    slug: 'pension-contribution-calculator',
+    nav: 'Pension contributions',
+    checked: '2026-12-31',
+    title: 'Pension Contribution Calculator UK 2026/27: Workplace',
+    description: 'See how much you, your employer and tax relief put into your workplace pension each month, and how much your take-home pay falls.',
+    h1: 'Pension contribution calculator',
+    summary: 'What you, your employer and tax relief pay into your workplace pension.',
+    lead: 'See what goes into your workplace pension each month, who pays it, and how much your take-home pay falls.',
+    calc: 'pension',
+    example: { salary: 30000, employee: 5, employer: 3, basis: 'band', method: 'net', nation: 'uk' },
+    form: `${num('salary', 'Yearly salary before tax', 30000)}
+<div class="pair">${num('employee', 'You pay (%)', 5)}${num('employer', 'Employer pays (%)', 3)}</div>
+<p class="hint">The legal minimum is 5% from you, including tax relief, and 3% from your employer.</p>
+${select('basis', 'Which pay counts', [['band', '£6,240 to £50,270 (usual)'], ['all', 'All of my pay']], 'band')}
+${select('method', 'How you get tax relief', [['net', 'Net pay (before tax)'], ['source', 'Relief at source (after tax)'], ['sacrifice', 'Salary sacrifice']], 'net')}
+<p class="hint">Your payslip, employer or pension provider can tell you this.</p>
+${select('nation', 'Where you live', [['uk', 'England, Wales or NI'], ['scotland', 'Scotland']], 'uk')}`,
+    button: 'Work out my contributions',
+    body: `<h2>How much do you and your employer have to pay?</h2>
+<p>If your employer enrols you automatically, at least 8% of your qualifying earnings must go into your pension:</p>
+${table('Minimum workplace pension contributions', ['Who pays', 'Share'], [['You, including tax relief', '5%'], ['Your employer', '3%'], ['Total', '8%']])}
+<p>Many employers pay more than 3%. If yours pays more, you may be allowed to pay less than 5%, as long as the total is at least 8%.</p>
+<h2>What are qualifying earnings?</h2>
+<p>In most schemes, the percentages apply only to the part of your pay between £6,240 and £50,270 a year. These limits stay the same in 2027 to 2028. Overtime, bonuses, and sick or maternity pay all count.</p>
+<h3>Example</h3>
+<p>Sam earns £30,000. The part that counts is £30,000 − £6,240 = ${gbp0(exPen.base)}. Sam’s 5% is ${gbp0(exPen.own)} a year, and the employer’s 3% is ${gbp0(exPen.company)}. Together that is <strong>${gbp0(exPen.total)}</strong> a year.</p>
+<p>Sam’s contribution is taken before tax, so take-home pay falls by only ${gbp0(exPen.drop)} a year.</p>
+<h2>Pension contributions by salary</h2>
+${table('Each month at the minimum 5% and 3%, on qualifying earnings', ['Salary', 'You, with tax relief', 'Employer', 'Total', 'Take-home falls by'], [15000, 20000, 25000, 30000, 35000, 40000, 50000, 60000].map((salary) => { const r = pensionContribution({ salary, employee: 5, employer: 3 }); return [gbp0(salary), gbp(r.own / 12), gbp(r.company / 12), gbp(r.total / 12), gbp(r.drop / 12)]; }))}
+<p>The last column is for net pay schemes in England, Wales and Northern Ireland.</p>
+<h2>How pension tax relief works</h2>
+<ul><li><strong>Net pay.</strong> Your contribution comes out of your pay before tax. You get all your tax relief straight away.</li><li><strong>Relief at source.</strong> Your contribution comes out after tax. You pay £80 and your pension provider adds £20.</li><li><strong>Salary sacrifice.</strong> You accept a lower salary and your employer pays the money in. You save National Insurance as well as tax.</li></ul>
+<p>To compare them in more detail, use the <a href="/salary-sacrifice-calculator/">salary sacrifice calculator</a>.</p>
+<h3>If you pay 40% tax or more</h3>
+<p>With relief at source, only 20% is added for you. You need to claim the rest from HMRC. For example, on a £60,000 salary, paying in 5% of all your pay is ${gbp0(ex40.own)} a year. You can claim another <strong>${gbp0(ex40.claim)}</strong>.</p>
+<h3>If you do not pay Income Tax</h3>
+<p>With relief at source you still get the 20% added. With net pay you do not get tax relief if you earn less than £12,570.</p>
+<h2>Who is enrolled automatically?</h2>
+<p>Your employer must enrol you if you are aged from 22 up to State Pension age, earn at least £10,000 a year, and usually work in the UK. If you earn less, you can still ask to join.</p>
+<p>You can opt out. If you do, you normally lose what your employer pays in.</p>
+<h2>Limits on what you can pay in</h2>
+<p>You get tax relief on your own contributions up to 100% of what you earn in a year. There is also a limit of £60,000 a year for most people, which includes what your employer pays. You may be able to use allowance left over from the last 3 years.</p>
+<h2>What this calculator assumes</h2>
+<p>It treats this job as your only income and assumes the same pay all year. It is for schemes where you build up a pot of money. The NHS, teachers and other public sector pensions have their own rates. It does not predict what your pension will be worth.</p>`,
+    sources: ['wpen', 'aeBand', 'aeBand27', 'penRelief', 'it', 'scotTax', 'rates'],
+  },
+  {
+    slug: 'employer-cost-calculator',
+    nav: 'Employer cost',
+    checked: '2026-12-31',
+    title: 'Employer Cost Calculator UK 2026/27: NI and Pension',
+    description: 'Work out what an employee really costs: salary, 15% employer National Insurance, pension and Employment Allowance. By year, month and hour.',
+    h1: 'Employer cost calculator',
+    summary: 'The full cost of an employee, with employer National Insurance and pension.',
+    lead: 'Find out what an employee costs you on top of their salary, including employer National Insurance and pension.',
+    calc: 'employerCost',
+    example: { salary: 30000, staff: 1, hours: 37.5, pension: 3, basis: 'band', category: 'standard', claims: 'no', other: 0 },
+    form: `${num('salary', 'Yearly salary before tax', 30000)}
+<div class="pair">${num('staff', 'People on this salary', 1)}${num('hours', 'Hours each works a week', 37.5)}</div>
+<div class="pair">${num('pension', 'Employer pension (%)', 3)}${select('basis', 'Pension is paid on', [['band', '£6,240 to £50,270'], ['all', 'All pay']], 'band')}</div>
+${select('category', 'Type of employee', [['standard', 'Most employees'], ['reduced', 'Under 21, or an apprentice under 25']], 'standard')}
+${select('claims', 'Do you claim Employment Allowance?', [['no', 'No, or it is already used up'], ['yes', 'Yes']], 'no')}
+${num('other', 'Other yearly costs per person', 0, 'Optional, such as equipment, training or insurance.')}`,
+    button: 'Work out the cost',
+    body: `<h2>How much does an employee cost?</h2>
+<p>You pay more than the salary. For most staff, the legal extras are employer National Insurance and a workplace pension.</p>
+<h3>Example</h3>
+<p>You hire someone on £30,000. Employer National Insurance is ${gbp0(exCost.ni)} and the minimum 3% pension is ${gbp0(exCost.pensionCost)}. The total is <strong>${gbp0(exCost.total)}</strong> a year, which is ${exCost.above}% more than the salary.</p>
+<h2>Employer cost by salary</h2>
+${table('Yearly cost of one employee, 2026 to 2027', ['Salary', 'Employer NI', 'Pension at 3%', 'Total cost', 'Cost a month'], [15000, 20000, 25000, 30000, 35000, 40000, 50000, 60000, 80000].map((salary) => { const r = employerCost({ salary }); return [gbp0(salary), gbp0(r.ni), gbp0(r.pensionCost), gbp0(r.total), gbp0(r.total / 12)]; }))}
+<p>This does not take off Employment Allowance.</p>
+<h2>Employer National Insurance in 2026 to 2027</h2>
+<p>You pay 15% on everything an employee earns above £5,000 a year. That is £96 a week or £417 a month. There is no upper limit. The government has confirmed the same rate and threshold for 2027 to 2028.</p>
+<p>To work it out yourself, take £5,000 off the salary and multiply by 0.15. For £30,000, that is £25,000 × 0.15 = £3,750.</p>
+<h3>Staff under 21 and apprentices under 25</h3>
+<p>You pay no employer National Insurance on their earnings up to £50,270 a year. Above that, you pay 15%. The apprentice must be on an approved apprenticeship. Lower rates can also apply to some armed forces veterans, and in Freeports and Investment Zones.</p>
+<h2>Employment Allowance</h2>
+<p>Most businesses and charities can take up to <strong>£10,500</strong> a year off their employer National Insurance bill. For example, with three people on £30,000, employer National Insurance would be ${gbp0(ex3.ni)}. After the allowance, you would pay ${gbp0(ex3.ni - ex3.relief)}.</p>
+<p>You cannot claim if your company has one director who is the only employee you pay employer National Insurance for. Most public bodies cannot claim either.</p>
+<h2>Workplace pension costs</h2>
+<p>You must enrol staff who are aged from 22 up to State Pension age and earn at least £10,000 a year. The minimum you pay is 3% of their earnings between £6,240 and £50,270. To see what the employee pays, use the <a href="/pension-contribution-calculator/">pension contribution calculator</a>.</p>
+<h2>Cost for each hour worked</h2>
+<p>You pay for holiday as well as working time. The calculator takes 5.6 weeks of holiday off the year, then divides the total cost by the hours left. This helps when you set prices or compare an employee with a contractor.</p>
+<h2>Other costs to plan for</h2>
+<ul><li>Sick pay, which you now pay from the first day. See the <a href="/statutory-sick-pay-calculator/">sick pay calculator</a>.</li><li>Employers’ liability insurance, which most employers must have.</li><li>Recruitment, equipment, software and training.</li><li>Apprenticeship Levy of 0.5%, if your yearly pay bill is over £3 million.</li><li>Redundancy pay after 2 years. See the <a href="/redundancy-pay-calculator/">redundancy calculator</a>.</li></ul>
+<h2>Can salary sacrifice cut the cost?</h2>
+<p>Yes. If staff swap part of their salary for pension payments, you do not pay the 15% on that part. From April 2029 this applies only to the first £2,000 a year for each person. See the <a href="/salary-sacrifice-calculator/">salary sacrifice calculator</a>.</p>
+<h2>What this calculator assumes</h2>
+<p>It assumes the same pay all year. National Insurance is worked out each payday, so your payroll can differ by a few pounds. Bonuses, or someone starting part way through the year, will change it.</p>`,
+    sources: ['rates', 'evFuture', 'empAllow', 'wpen', 'aeBand', 'levy', 'liab', 'sacAct'],
   },
   {
     slug: 'nhs-annual-leave-calculator',

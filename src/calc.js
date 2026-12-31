@@ -236,6 +236,8 @@ export const TAX = {
   loans: { 1: [26900, 0.09], 2: [29385, 0.09], 4: [33795, 0.09], 5: [25000, 0.09], pg: [21000, 0.06] },
   electricCar: 0.04,
   pensionNiLimit2029: 2000,
+  pension: { from: 6240, to: 50270, trigger: 10000, employer: 3, total: 8 },
+  employmentAllowance: 10500,
 };
 export const allowance = (income) => Math.max(0, TAX.allowance - Math.floor(Math.max(0, income - TAX.taperFrom) / 2));
 export function incomeTax(income, nation = 'uk') {
@@ -272,5 +274,39 @@ export function salarySacrifice({ salary, amount, unit = 'year', type = 'pension
     allowanceGain: allowance(pay + benefit) - allowance(salary),
     hourly: round(pay / 52 / hours, 2),
     ni2029: type === 'pension' && given > limit ? round(employeeNi(salary - limit) - employeeNi(pay), 2) : 0,
+  };
+}
+
+export const pensionablePay = (salary, basis) => (basis === 'all' ? salary
+  : Math.max(0, Math.min(salary, TAX.pension.to) - TAX.pension.from));
+// Employee percentages include tax relief, as the legal 5% does.
+export function pensionContribution({ salary, employee, employer, basis = 'band', method = 'net', nation = 'uk' }) {
+  const base = pensionablePay(salary, basis);
+  const own = round((base * employee) / 100, 2);
+  const company = round((base * employer) / 100, 2);
+  const taxSaved = round(incomeTax(salary, nation) - incomeTax(salary - own, nation), 2);
+  const niSaved = method === 'sacrifice' ? round(employeeNi(salary) - employeeNi(salary - own), 2) : 0;
+  const added = method === 'source' ? round(own * 0.2, 2) : 0;
+  const drop = method === 'source' ? round(own - added, 2) : round(own - taxSaved - niSaved, 2);
+  return {
+    base, own, company, taxSaved, niSaved, added, drop,
+    total: round(own + company, 2),
+    claim: method === 'source' ? Math.max(0, round(taxSaved - added, 2)) : 0,
+  };
+}
+
+export function employerCost({ salary, staff = 1, pension = 3, basis = 'band', category = 'standard', allowanceClaimed = false, other = 0, hours = 37.5 }) {
+  const each = category === 'reduced' ? round(Math.max(0, salary - TAX.ni.upper) * TAX.employerNi.rate, 2) : employerNi(salary);
+  const ni = round(each * staff, 2);
+  const relief = allowanceClaimed ? Math.min(ni, TAX.employmentAllowance) : 0;
+  const pay = round(salary * staff, 2);
+  const pensionCost = round(round((pensionablePay(salary, basis) * pension) / 100, 2) * staff, 2);
+  const extras = round(other * staff, 2);
+  const total = round(pay + ni - relief + pensionCost + extras, 2);
+  return {
+    pay, ni, relief, pensionCost, extras, total,
+    perPerson: round(total / staff, 2),
+    above: round(((total - pay) / pay) * 100, 1),
+    hourly: round(total / staff / ((52 - 5.6) * hours), 2),
   };
 }

@@ -18,10 +18,10 @@ Push to `main`. Every 5 minutes the Namecheap hosting looks for a new commit, ru
 - By hand instead: `npm run build`, `python pack.py`, then upload and extract `paysums-upload.zip` in File Manager.
 
 ## Every April
-Update `RATES` in `src/calc.js`, the figures written in `src/pages.mjs` and `src/ui.js`, and `checked` in `site.config.json`. Remove "proposed" once rates are final.
+Update `RATES` and `TAX` in `src/calc.js`, the figures written in `src/pages.mjs` and `src/ui.js`, `checked` in `site.config.json`, and `checked` on the salary sacrifice, pension and employer cost pages. Student loan thresholds and the electric car percentage (5% from April 2027) change too. Remove "proposed" once rates are final.
 - Redundancy weekly limit from 6 April 2027: not found yet. Add it to the form and `RATES` when GOV.UK publishes it.
 - NHS pay bands (tables on the two NHS pay pages), `NHS` in `src/calc.js`, and the bank holiday paragraph on the NHS leave page.
 - Sick pay £127.55 and maternity pay £201.11 are proposals: https://www.gov.uk/government/publications/benefit-and-pension-rates-2027-to-2028
 
 ## Next pages, in order
-Notice period, salary sacrifice, pension contribution, employer cost.
+Notice period (low search volume). Salary sacrifice, pension contribution and employer cost are live.

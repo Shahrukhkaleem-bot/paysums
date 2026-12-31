@@ -1,6 +1,7 @@
 import {
   RATES, NHS, toDate, validIso, addDays, redundancy, proRata, ssp, maternity,
   holiday, irregularHoliday, inLeaveYear, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice,
+  pensionContribution, employerCost,
 } from './calc.js';
 
 export const gbp = (n) => '£' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -188,6 +189,56 @@ export const calculators = {
       ['Take-home pay before', `${gbp(r.before / 12)} a month`],
       ['Take-home pay after', `${gbp(r.after / 12)} a month`],
       ...(pension ? [['Goes into your pension', `${gbp(r.given + r.added)} a year`], ['National Insurance your employer saves', gbp(r.employerSaved)]] : []),
+    ], notes) };
+  },
+
+  pension(v) {
+    if (!(v.salary > 0)) return fail('salary', 'Enter your yearly salary before tax, for example 30000.');
+    if (!(v.employee >= 0 && v.employee <= 100)) return fail('employee', 'Enter your percentage from 0 to 100.');
+    if (!(v.employer >= 0 && v.employer <= 100)) return fail('employer', 'Enter your employer’s percentage from 0 to 100.');
+    const r = pensionContribution(v);
+    if (!r.base) return fail('salary', 'The first £6,240 a year does not count in this kind of scheme. Enter a higher salary, or choose “All of my pay”.');
+    const notes = [];
+    if (r.claim) notes.push(`You can claim another <strong>${gbp(r.claim)}</strong> a year in tax relief from HMRC. It is not added for you.`);
+    if (v.method === 'net' && r.own && !r.taxSaved) notes.push('You get no tax relief here, because you do not earn enough to pay Income Tax.');
+    if (v.method === 'sacrifice') notes.push('Your pay cannot go below the minimum wage. Check this with the <a href="/salary-sacrifice-calculator/">salary sacrifice calculator</a>.');
+    if (v.basis === 'band' && (v.employer < 3 || v.employee + v.employer < 8)) notes.push('This is below the legal minimum for most schemes: 8% in total, with at least 3% from your employer.');
+    if (v.salary < 10000) notes.push('You earn less than £10,000 a year, so your employer does not have to enrol you automatically. You can ask to join.');
+    if (r.total > 60000) notes.push('This is above the usual £60,000 a year limit for tax relief on pension saving.');
+    return { html: slip('Going into your pension each month', gbp(r.total / 12), [
+      [v.method === 'source' ? 'You pay' : 'Your contribution', `${gbp((r.own - r.added) / 12)} a month`],
+      ...(r.added ? [['Tax relief added to your pension', `${gbp(r.added / 12)} a month`]] : []),
+      ['Your employer pays', `${gbp(r.company / 12)} a month`],
+      ...(v.method !== 'source' ? [['Income Tax you save', `${gbp(r.taxSaved / 12)} a month`]] : []),
+      ...(r.niSaved ? [['National Insurance you save', `${gbp(r.niSaved / 12)} a month`]] : []),
+      ['Take-home pay falls by', `${gbp(r.drop / 12)} a month`],
+      ['Pay the percentages apply to', `${gbp(r.base)} a year`],
+      ['Total into your pension', `${gbp(r.total)} a year`],
+    ], notes) };
+  },
+
+  employerCost(v) {
+    if (!(v.salary > 0)) return fail('salary', 'Enter the yearly salary before tax, for example 30000.');
+    if (!(v.staff >= 1 && Number.isInteger(v.staff))) return fail('staff', 'Enter how many people, in whole numbers.');
+    if (!(v.hours > 0 && v.hours <= 80)) return fail('hours', 'Enter weekly hours from 1 to 80.');
+    if (!(v.pension >= 0 && v.pension <= 100)) return fail('pension', 'Enter your pension percentage from 0 to 100.');
+    if (v.other < 0) return fail('other', 'Enter other costs, or leave this empty.');
+    const r = employerCost({ ...v, other: v.other || 0, allowanceClaimed: v.claims === 'yes' });
+    const notes = [];
+    const wage = v.salary / 52 / v.hours;
+    if (wage < RATES.minimumWage21.april2026) notes.push(`This salary works out at ${gbp(wage)} an hour. The minimum wage is ${gbp(RATES.minimumWage21.april2026)} if they are 21 or over.`);
+    if (v.basis === 'band' && v.pension < 3 && v.salary >= 10000) notes.push('You must normally pay at least 3% into the pension of staff aged 22 or over who earn £10,000 or more, unless they opt out.');
+    if (r.relief) notes.push(`Employment Allowance is one amount of up to £10,500 a year for your whole business, not for each person.${r.relief < 10500 ? ` You would have ${gbp(10500 - r.relief)} left for other staff.` : ''}`);
+    return { html: slip(v.staff > 1 ? `Total yearly cost for ${v.staff} people` : 'Total yearly cost', gbp(r.total), [
+      ['Salary', gbp(r.pay)],
+      ['Employer National Insurance', gbp(r.ni)],
+      ...(r.relief ? [['Employment Allowance', `−${gbp(r.relief)}`]] : []),
+      ['Employer pension', gbp(r.pensionCost)],
+      ...(r.extras ? [['Other costs', gbp(r.extras)]] : []),
+      ...(v.staff > 1 ? [['Cost per person', gbp(r.perPerson)]] : []),
+      ['Cost a month', gbp(r.total / 12)],
+      ['Cost for each hour worked', gbp(r.hourly)],
+      ['On top of salary', `${r.above}%`],
     ], notes) };
   },
 
