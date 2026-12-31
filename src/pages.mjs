@@ -27,8 +27,11 @@ Object.assign(src, {
   scotHours: ['https://www.publications.scot.nhs.uk/files/pcs-afc-2026-02.pdf', 'NHS Scotland 36-hour week'],
   walesLeave: ['https://heiw.nhs.wales/files/key-documents/policies/human-resources-policies/heiw-annual-leave-and-bank-holiday-policy-v1-pdf/', 'NHS Wales annual leave policy (HEIW)'],
 });
-const num = (name, label, value, hint = '', extra = '') =>
-  `<div><label for="${name}">${label}${hint && `<span class="hint">${hint}</span>`}</label><input id="${name}" name="${name}" data-type="number" inputmode="decimal" autocomplete="off" value="${value}"${extra}></div>`;
+const money = ['pay', 'salary', 'earned'];
+const num = (name, label, value, hint = '', extra = '') => {
+  const input = `<input id="${name}" name="${name}" data-type="number" inputmode="decimal" autocomplete="off" value="${value}"${extra}>`;
+  return `<div><label for="${name}">${label}${hint && `<span class="hint">${hint}</span>`}</label>${money.includes(name) ? `<span class="money">${input}</span>` : input}</div>`;
+};
 const date = (name, label, value, hint = '') =>
   `<div><label for="${name}">${label}${hint && `<span class="hint">${hint}</span>`}</label><input id="${name}" name="${name}" type="date" value="${value}"></div>`;
 const select = (name, label, options, chosen) =>

@@ -24,6 +24,45 @@ const url = (slug) => `${base}/${slug ? slug + '/' : ''}`;
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const infoLinks = [['how-we-check', 'How we check the figures'], ['privacy', 'Privacy'], ...(cfg.contactEmail ? [['contact', 'Contact']] : [])];
 
+// Line icons, drawn for this site on a 24 unit grid.
+const shapes = {
+  case: '<path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+  sick: '<path d="M10 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0zM12 9v8"/>',
+  baby: '<path d="M4 11h16a8 8 0 0 1-16 0zM12 11V4a8 8 0 0 1 8 7M4 11 2.5 7.5"/><circle cx="8" cy="20.5" r="1"/><circle cx="16" cy="20.5" r="1"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
+  calendar: '<path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V7M15.5 3.5V7M9 15.2l2 2 4-4"/>',
+  tick: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.7 2.7L16 9.5"/>',
+  mail: '<path d="M3.5 6h17v12.5h-17zM4 6.5l8 6.5 8-6.5"/>',
+};
+const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${shapes[name]}</svg>`;
+const pageIcon = {
+  'redundancy-pay-calculator': 'case', 'pro-rata-salary-calculator': 'clock', 'statutory-sick-pay-calculator': 'sick', 'maternity-pay-calculator': 'baby',
+  'holiday-entitlement-calculator': 'sun', 'nhs-annual-leave-calculator': 'calendar', 'nhs-redundancy-calculator': 'case', 'nhs-maternity-pay-calculator': 'baby',
+};
+const nhs = pages.filter((p) => p.slug.startsWith('nhs-'));
+const general = pages.filter((p) => !nhs.includes(p));
+const logo = readFileSync('src/icon.svg', 'utf8').trim().replace('<svg ', '<svg aria-hidden="true" ');
+const brand = `<a class="brand" href="/">${logo}${cfg.name}</a>`;
+const cards = (list, cls = '') => `<ul class="cards${cls}">${list.map((p) => `<li><a href="/${p.slug}/">${icon(pageIcon[p.slug])}<b>${p.h1}</b><span>${p.summary}</span></a></li>`).join('')}</ul>`;
+const menu = (label, list, slug) => `<details class="menu" name="menu"><summary>${label}</summary><ul>${list.map((p) => `<li><a href="/${p.slug}/"${p.slug === slug ? ' aria-current="page"' : ''}>${icon(pageIcon[p.slug])}${p.h1}</a></li>`).join('')}</ul></details>`;
+const closeMenus = `<script>addEventListener('click',e=>document.querySelectorAll('.menu[open]').forEach(m=>m.contains(e.target)||(m.open=false)));addEventListener('keydown',e=>{const m=e.key==='Escape'&&document.querySelector('.menu[open]');if(m){m.open=false;m.firstChild.focus()}})</script>`;
+const footLinks = (title, links) => `<nav aria-label="${title}"><h2>${title}</h2><ul>${links.map(([s, t]) => `<li><a href="/${s}/">${t}</a></li>`).join('')}</ul></nav>`;
+const checkedOn = `<p class="checked">${icon('tick')}Figures checked on ${day(cfg.checked)}</p>`;
+const head = (h1, lead, extra = '', cls = ' plain') => `<div class="head${cls}"><div class="wrap"><nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / ${h1}</nav>
+<h1>${h1}</h1>
+<p class="lead">${lead}</p>${extra}</div></div>`;
+// Give each section heading an id so the "On this page" list can link to it.
+function withContents(body) {
+  const list = [];
+  const html = body.replace(/<h2>(.*?)<\/h2>/g, (_, t) => {
+    const id = 's-' + t.toLowerCase().replace(/<[^>]+>|&\w+;|’/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    list.push(`<li><a href="#${id}">${t}</a></li>`);
+    return `<h2 id="${id}">${t}</h2>`;
+  });
+  return { html, toc: `<nav class="toc" aria-label="On this page"><p>On this page</p><ul>${list.join('')}</ul></nav>` };
+}
+
 function layout({ slug, title, description, main, schema = [], script = false, noindex = false }) {
   const graph = JSON.stringify({ '@context': 'https://schema.org', '@graph': schema }).replace(/</g, '\\u003c');
   return `<!doctype html>
@@ -47,12 +86,16 @@ ${noindex || !live ? '<meta name="robots" content="noindex">' : `<link rel="cano
 ${script ? `<script type="module" src="/assets/${js}"></script>\n` : ''}${schema.length ? `<script type="application/ld+json">${graph}</script>\n` : ''}</head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header><a class="brand" href="/">${cfg.name}</a><nav class="main" aria-label="Calculators">${pages.map((p) => `<a href="/${p.slug}/"${p.slug === slug ? ' aria-current="page"' : ''}>${p.nav}</a>`).join('')}</nav></header>
+<header class="top"><div class="wrap">${brand}<nav aria-label="Main">${menu('Calculators', general, slug)}${menu('NHS', nhs, slug)}<a href="/how-we-check/">How we check</a></nav></div></header>
 <main id="main">
 ${main}
 </main>
-<footer><nav aria-label="About this site">${infoLinks.map(([s, t]) => `<a href="/${s}/">${t}</a>`).join('')}</nav>
-<p>${cfg.name} is independent. It is not part of the government or the NHS. Results are estimates, not legal or tax advice.</p></footer>
+<footer class="foot"><div class="wrap"><div class="cols"><div>${brand}<p>Free UK pay and leave calculators. Your details stay on your device.</p></div>
+${footLinks('Calculators', general.map((p) => [p.slug, p.h1]))}
+${footLinks('For NHS staff', nhs.map((p) => [p.slug, p.h1]))}
+${footLinks('About', infoLinks)}</div>
+<p class="legal">${cfg.name} is independent. It is not part of the government or the NHS. Results are estimates, not legal or tax advice.</p></div></footer>
+${closeMenus}
 </body>
 </html>
 `;
@@ -69,15 +112,17 @@ const crumb = (slug, name) => ({ '@type': 'BreadcrumbList', itemListElement: [
 for (const p of pages) {
   const result = calculators[p.calc](p.example);
   if (!result.html) throw new Error(`${p.slug}: the example is not valid: ${result.message}`);
+  const text = withContents(`${p.body}
+<h2>Sources</h2>
+<ul>${p.sources.map(([href, t]) => `<li><a href="${href}">${t}</a></li>`).join('')}</ul>`);
   write(p.slug, layout({
     ...p, script: true,
     schema: [
       { '@type': 'WebApplication', name: p.h1, url: url(p.slug), description: p.description, applicationCategory: 'FinanceApplication', operatingSystem: 'Any', inLanguage: 'en-GB', isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP' } },
       crumb(p.slug, p.h1),
     ],
-    main: `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> / ${p.h1}</nav>
-<h1>${p.h1}</h1>
-<p class="lead">${p.lead}</p>
+    main: `${head(p.h1, p.lead, checkedOn, '')}
+<div class="wrap">
 <div class="tool">
 <form data-calc="${p.calc}" novalidate>
 ${p.form}
@@ -87,14 +132,13 @@ ${p.form}
 </form>
 <section class="slip" aria-label="Result"><p id="example">Example result. Enter your own details to change it.</p><div id="result" aria-live="polite">${result.html}</div></section>
 </div>
-<article class="copy">
-${p.body}
-<h2>Sources</h2>
-<p>Figures checked on ${day(cfg.checked)}.</p>
-<ul>${p.sources.map(([href, t]) => `<li><a href="${href}">${t}</a></li>`).join('')}</ul>
-<h2>More calculators</h2>
-<ul>${pages.filter((o) => o !== p).map((o) => `<li><a href="/${o.slug}/">${o.h1}</a>: ${o.summary}</li>`).join('')}</ul>
-</article>`,
+<div class="page"><article class="copy">
+${text.html}
+</article>
+${text.toc}</div>
+<div class="group-head"><h2>More calculators</h2></div>
+${cards([...(nhs.includes(p) ? [...nhs, ...general] : [...general, ...nhs])].filter((o) => o !== p).slice(0, 6))}
+</div>`,
   }));
 }
 
@@ -102,49 +146,57 @@ write('', layout({
   slug: '', title: `UK Pay and Leave Calculators 2026/27 | ${cfg.name}`,
   description: 'Free UK calculators for redundancy pay, holiday entitlement, pro rata salary, sick pay and maternity pay, with NHS versions. Checked against official sources.',
   schema: [{ '@type': 'WebSite', name: cfg.name, url: url(''), inLanguage: 'en-GB' }],
-  main: `<h1>UK pay and leave calculators</h1>
+  main: `<div class="hero"><div class="wrap"><div><h1>UK pay and leave calculators</h1>
 <p class="lead">Free calculators for redundancy, holiday, part-time work, sickness and maternity leave in the UK, with separate ones for NHS staff. No sign-up, and your details stay on your device.</p>
-<ul class="tools">${pages.map((p) => `<li><a href="/${p.slug}/">${p.h1}</a><p>${p.summary}</p></li>`).join('')}</ul>
-<div class="copy"><h2>Rates for 2026 to 2027</h2>
+<p class="go"><a class="btn" href="#calculators">Choose a calculator</a><a class="btn alt" href="#nhs">I work for the NHS</a></p></div>
+<section class="rates"><h2>Rates for 2026 to 2027</h2>
 <div class="scroll" tabindex="0" role="region" aria-label="Main rates"><table><thead><tr><th scope="col">Rate</th><th scope="col">Now</th><th scope="col">From April 2027</th></tr></thead><tbody>
-<tr><th scope="row">Statutory Sick Pay, a week</th><td>£123.25</td><td>£127.55 (proposed)</td></tr>
-<tr><th scope="row">Statutory Maternity Pay, a week</th><td>£194.32</td><td>£201.11 (proposed)</td></tr>
+<tr><th scope="row">Statutory Sick Pay, a week</th><td>£123.25</td><td>£127.55 <small>proposed</small></td></tr>
+<tr><th scope="row">Statutory Maternity Pay, a week</th><td>£194.32</td><td>£201.11 <small>proposed</small></td></tr>
 <tr><th scope="row">Minimum wage, 21 and over</th><td>£12.71</td><td>£13.21</td></tr>
-<tr><th scope="row">Weekly limit for redundancy pay</th><td>£751</td><td>Not checked yet</td></tr></tbody></table></div>
-<p>See <a href="/how-we-check/">how we check these figures</a>.</p></div>`,
+<tr><th scope="row">Weekly limit for redundancy pay</th><td>£751</td><td>Not announced yet</td></tr></tbody></table></div>
+<p>See <a href="/how-we-check/">how we check these figures</a>.</p></section></div></div>
+<div class="wrap">
+<div class="group-head" id="calculators"><h2>Pay and leave</h2><p>For most jobs in the UK.</p></div>
+${cards(general, ' six')}
+<div class="group-head" id="nhs"><h2>For NHS staff</h2><p>These use NHS terms, which are often better than the legal minimum.</p></div>
+${cards(nhs)}
+<section class="trust"><h2>Why you can check our sums</h2><div>
+<div><h3>Official sources</h3><p>Rates come from GOV.UK and the NHS staff handbook. Every calculator links to the pages it uses.</p></div>
+<div><h3>Tested before publishing</h3><p>We run our sums against published test cases and examples. If a test fails, the change does not go live.</p></div>
+<div><h3>Private</h3><p>The sums run in your browser. What you type is not sent to us or saved.</p></div></div></section>
+</div>`,
 }));
 
 write('how-we-check', layout({
   slug: 'how-we-check', title: `How We Check Our Pay Figures | ${cfg.name}`,
   description: 'Where the rates in our UK pay calculators come from, how we test the sums, and what the results leave out.',
   schema: [crumb('how-we-check', 'How we check the figures')],
-  main: `<article class="copy"><h1>How we check the figures</h1>
-<p class="lead">Pay rules change every April. This is how we keep the calculators right.</p>
+  main: `${head('How we check the figures', 'Pay rules change every April. This is how we keep the calculators right.')}<div class="wrap"><article class="copy solo">
 <h2>Where the figures come from</h2><p>Rates and rules come from GOV.UK. NHS rules come from the NHS terms and conditions of service handbook, published by NHS Employers. Each calculator lists the exact pages it uses. The last full check was on ${day(cfg.checked)}.</p>
 <h2>How we test the sums</h2><p>GOV.UK publishes the code of its own calculators. We run our redundancy, holiday and maternity sums against its test cases, and our sick pay sums against its published daily tables. The site is not published if a test fails.</p>
 <p>The NHS calculators are tested against the handbook’s rules and the worked example that NHS Employers publishes.</p>
 <h2>Proposed rates</h2><p>Some April 2027 rates are government proposals. We mark them as proposed until they are final.</p>
-<h2>What the results leave out</h2><p>The results are before tax. They show the legal minimum, not extra pay in your contract. They cannot decide a dispute. If your employer’s figure is different, ask them to show how they worked it out.</p></article>`,
+<h2>What the results leave out</h2><p>The results are before tax. They show the legal minimum, not extra pay in your contract. They cannot decide a dispute. If your employer’s figure is different, ask them to show how they worked it out.</p></article></div>`,
 }));
 
 write('privacy', layout({
   slug: 'privacy', title: `Privacy | ${cfg.name}`,
   description: 'What this site does with your information. Calculator details stay on your device and are not sent to us.',
   schema: [crumb('privacy', 'Privacy')],
-  main: `<article class="copy"><h1>Privacy</h1>
-<p class="lead">What you type into a calculator stays on your device. It is not sent to us or saved.</p>
+  main: `${head('Privacy', 'What you type into a calculator stays on your device. It is not sent to us or saved.')}<div class="wrap"><article class="copy solo">
 <h2>Cookies and adverts</h2><p>This site does not set cookies, show adverts or use visitor tracking. If that changes, we will update this page first and ask for your consent where the law requires it.</p>
 ${cfg.contactEmail ? '<h2>If you email us</h2><p>We receive your email address and whatever you write. Please leave out personal details we do not need, such as your National Insurance number.</p>\n' : ''}<h2>Server records</h2><p>The company that hosts this site may keep short technical records, such as IP addresses, to deliver pages and stop abuse.</p>
-<h2>Links to other sites</h2><p>Our source links go to other sites, which have their own privacy rules.</p></article>`,
+<h2>Links to other sites</h2><p>Our source links go to other sites, which have their own privacy rules.</p></article></div>`,
 }));
 
 if (cfg.contactEmail) write('contact', layout({
   slug: 'contact', title: `Contact | ${cfg.name}`, description: 'Tell us about a wrong figure or a problem with one of our UK pay calculators.',
   schema: [crumb('contact', 'Contact')],
-  main: `<article class="copy"><h1>Contact</h1><p class="lead">Found a wrong figure? Tell us which calculator you used and what you entered. Please leave out personal details.</p><p><a href="mailto:${esc(cfg.contactEmail)}">${esc(cfg.contactEmail)}</a></p></article>`,
+  main: `${head('Contact', 'Found a wrong figure? Tell us which calculator you used and what you entered. Please leave out personal details.')}<div class="wrap"><article class="copy solo"><a class="mail" href="mailto:${esc(cfg.contactEmail)}">${icon('mail')}${esc(cfg.contactEmail)}</a></article></div>`,
 }));
 
-writeFileSync(`${out}/404.html`, layout({ slug: '404', noindex: true, title: `Page not found | ${cfg.name}`, description: 'This page does not exist.', main: `<h1>Page not found</h1><p class="lead">The page may have moved. Pick a calculator from the menu, or go to the <a href="/">home page</a>.</p>` }));
+writeFileSync(`${out}/404.html`, layout({ slug: '404', noindex: true, title: `Page not found | ${cfg.name}`, description: 'This page does not exist.', main: `<div class="head plain"><div class="wrap"><h1>Page not found</h1><p class="lead">The page may have moved. Pick a calculator below, or go to the <a href="/">home page</a>.</p></div></div><div class="wrap"><div class="group-head"><h2>Calculators</h2></div>${cards(pages)}</div>` }));
 
 const slugs = ['', ...pages.map((p) => p.slug), ...infoLinks.map(([s]) => s)];
 writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${slugs.map((s) => `<url><loc>${url(s)}</loc><lastmod>${cfg.checked}</lastmod></url>`).join('\n')}\n</urlset>\n`);
