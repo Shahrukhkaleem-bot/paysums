@@ -153,6 +153,9 @@ writeFileSync(`${out}/_headers`, `/*\n  X-Content-Type-Options: nosniff\n  Refer
 
 console.log(`Built ${slugs.length} pages into dist/`);
 if (!live) console.log('PREVIEW ONLY: baseUrl is empty in site.config.json, so every page is marked noindex.');
+// Google Search Console checks this file from time to time, so keep it in place.
+if (cfg.googleVerification) writeFileSync(`${out}/${cfg.googleVerification}`, `google-site-verification: ${cfg.googleVerification}`);
+
 // Apache and LiteSpeed hosts (Namecheap shared hosting) read .htaccess; _headers is for Cloudflare and Netlify.
 const host = new URL(cfg.baseUrl).host;
 writeFileSync(`${out}/.htaccess`, `ErrorDocument 404 /404.html
