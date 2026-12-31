@@ -41,7 +41,7 @@ test('labels point at real fields and ids are unique', () => {
   }
 });
 test("every calculator has its own share image and links from the text of two other pages", () => {
-  const calcs = paths.filter((p) => p.endsWith('-calculator/'));
+  const calcs = paths.filter((p) => html[p].includes('<form data-calc='));
   const text = (h) => (h.match(/<article class="copy[^"]*">([\s\S]*?)<\/article>/) || ['', ''])[1];
   for (const p of calcs) {
     const image = `/assets/og-${p.slice(1, -1)}.png`;

@@ -49,6 +49,7 @@ Object.assign(src, {
   eved: [GOV + 'government/publications/electric-vehicle-excise-duty-eved/electric-vehicle-excise-duty-eved', 'Electric Vehicle Excise Duty from April 2028'],
   nhsSac: ['https://faq.nhsbsa.nhs.uk/knowledgebase/article/KA-04372/en-us', 'NHS Pensions: what is salary sacrifice?'],
   nhsScale: ['https://www.nhsemployers.org/articles/pay-scales-202627', 'NHS Employers: pay scales for 2026/27'],
+  careers: ['https://www.healthcareers.nhs.uk/working-health/working-nhs/nhs-pay-and-benefits/agenda-change-pay-rates', 'NHS Health Careers: pay and example jobs by band'],
   scotScale: ['https://www.publications.scot.nhs.uk/files/pcs2026-afc-01.pdf', 'NHS Scotland pay rates from 1 April 2026'],
   walesScale: ['https://www.nhs.wales/files/pc-resources/afc-w-02-2026-payroll-correction-band-3-pdf/', 'NHS Wales pay scales 2026/27'],
   niScale: ['https://nipsa.org.uk/images/attachments/2025-Attachments/afc-6-2025.pdf', 'Northern Ireland pay circular HSC (AfC) 06/2025'],
@@ -90,6 +91,16 @@ const bandTable = (name, nation) => table(`Full-time basic pay a year: ${name}`,
   const rates = [...new Set([s[0], s.at(-1)].map((pay) => gbp(nhsHourly(pay, nation))))];
   return ['Band ' + b, gbp0(s[0]), s[2] ? gbp0(s[1]) : '–', gbp0(s.at(-1)), rates.join(' to ')];
 }));
+const nhsForm = (band) => `<div class="pair">${select('nation', 'Where you work', [['england', 'England'], ['scotland', 'Scotland'], ['wales', 'Wales'], ['ni', 'Northern Ireland']], 'england')}${select('band', 'Pay band', NHS_BANDS.map((b) => [b, 'Band ' + b]), band)}</div>
+<div class="pair">${select('years', 'Full years in this band', [['0', 'Under 2'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5 or more']], '0')}${select('time', 'Working hours', [['full', 'Full time'], ['part', 'Part time']], 'full')}</div>
+<div data-when="time:part" hidden>${num('hours', 'Contracted hours a week', 30)}</div>
+<div data-when="nation:england">${select('zone', 'London supplement', [['none', 'None'], ['inner', 'Inner London'], ['outer', 'Outer London'], ['fringe', 'Fringe']], 'none')}</div>
+${select('extra', 'Do you work nights or weekends?', [['no', 'No'], ['yes', 'Yes']], 'no')}
+<div class="pair" data-when="extra:yes" hidden>${num('nights', 'Night and Saturday hours a week', 0)}${num('sundays', 'Sunday and bank holiday hours a week', 0)}</div>
+<div class="pair">${select('pension', 'In the NHS pension?', [['yes', 'Yes'], ['no', 'No']], 'yes')}${select('loan', 'Student loan', [['none', 'None'], ['1', 'Plan 1'], ['2', 'Plan 2'], ['4', 'Plan 4 (Scotland)'], ['5', 'Plan 5'], ['pg', 'Postgraduate']], 'none')}</div>`;
+const whole = (n) => gbp0(Math.round(n));
+const band7 = (nation = 'england', more = {}) => [0, 2, 5].map((years) => nhsPay({ band: '7', nation, years, ...more }));
+const b7 = band7(), b6 = nhsPay({ band: '6', years: 5 }), a8 = nhsPay({ band: '8a' });
 const exCost = employerCost({ salary: 30000 });
 const ex3 = employerCost({ salary: 30000, staff: 3, allowanceClaimed: true });
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -106,7 +117,8 @@ const related = {
   'car-salary-sacrifice-calculator': ['salary-sacrifice-calculator', 'pension-contribution-calculator', 'employer-cost-calculator'],
   'pension-contribution-calculator': ['salary-sacrifice-calculator', 'employer-cost-calculator', 'pro-rata-salary-calculator'],
   'employer-cost-calculator': ['pension-contribution-calculator', 'salary-sacrifice-calculator', 'redundancy-pay-calculator'],
-  'nhs-pay-calculator': ['nhs-annual-leave-calculator', 'nhs-maternity-pay-calculator', 'nhs-redundancy-calculator'],
+  'nhs-pay-calculator': ['nhs-band-7-pay', 'nhs-annual-leave-calculator', 'nhs-maternity-pay-calculator'],
+  'nhs-band-7-pay': ['nhs-pay-calculator', 'nhs-annual-leave-calculator', 'nhs-maternity-pay-calculator'],
   'nhs-annual-leave-calculator': ['nhs-pay-calculator', 'nhs-maternity-pay-calculator', 'nhs-redundancy-calculator'],
   'nhs-redundancy-calculator': ['nhs-pay-calculator', 'nhs-annual-leave-calculator', 'redundancy-pay-calculator'],
   'nhs-maternity-pay-calculator': ['nhs-pay-calculator', 'nhs-annual-leave-calculator', 'maternity-pay-calculator'],
@@ -533,13 +545,7 @@ ${table('Yearly cost of one employee, 2026 to 2027', ['Salary', 'Employer NI', '
     lead: 'Choose your Agenda for Change band to see what reaches your bank account each month. For England, Scotland, Wales and Northern Ireland.',
     calc: 'nhsPay',
     example: { nation: 'england', band: '5', years: '0', time: 'full', hours: 30, zone: 'none', extra: 'no', nights: 0, sundays: 0, pension: 'yes', loan: 'none' },
-    form: `<div class="pair">${select('nation', 'Where you work', [['england', 'England'], ['scotland', 'Scotland'], ['wales', 'Wales'], ['ni', 'Northern Ireland']], 'england')}${select('band', 'Pay band', NHS_BANDS.map((b) => [b, 'Band ' + b]), '5')}</div>
-<div class="pair">${select('years', 'Full years in this band', [['0', 'Under 2'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5 or more']], '0')}${select('time', 'Working hours', [['full', 'Full time'], ['part', 'Part time']], 'full')}</div>
-<div data-when="time:part" hidden>${num('hours', 'Contracted hours a week', 30)}</div>
-<div data-when="nation:england">${select('zone', 'London supplement', [['none', 'None'], ['inner', 'Inner London'], ['outer', 'Outer London'], ['fringe', 'Fringe']], 'none')}</div>
-${select('extra', 'Do you work nights or weekends?', [['no', 'No'], ['yes', 'Yes']], 'no')}
-<div class="pair" data-when="extra:yes" hidden>${num('nights', 'Night and Saturday hours a week', 0)}${num('sundays', 'Sunday and bank holiday hours a week', 0)}</div>
-<div class="pair">${select('pension', 'In the NHS pension?', [['yes', 'Yes'], ['no', 'No']], 'yes')}${select('loan', 'Student loan', [['none', 'None'], ['1', 'Plan 1'], ['2', 'Plan 2'], ['4', 'Plan 4 (Scotland)'], ['5', 'Plan 5'], ['pg', 'Postgraduate']], 'none')}</div>`,
+    form: nhsForm('5'),
     button: 'Work out my take-home pay',
     body: `<h2>NHS take-home pay by band</h2>
 <p>This is what full-time staff in England take home each month in 2026/27. It is after Income Tax, National Insurance and the NHS pension.</p>
@@ -548,7 +554,7 @@ ${table('Monthly take-home pay, England 2026 to 2027', ['Band', 'Starting pay', 
 <h2>NHS pay bands 2026/27 in England</h2>
 <p>Basic pay went up by 3.3% on 1 April 2026. You move up when you have spent enough years in your band and meet your employer’s standards.</p>
 ${bandTable('England', 'england')}
-<p>Bands 2 to 4 have no middle point. Bands 3 and 4 reach the top after 2 and 3 years. Band 5 takes 4 years, and bands 6 to 9 take 5. In band 2 everyone gets the same pay.</p>
+<p>Bands 2 to 4 have no middle point. Bands 3 and 4 reach the top after 2 and 3 years. Band 5 takes 4 years, and bands 6 to 9 take 5. In band 2 everyone gets the same pay. See <a href="/nhs-band-7-pay/">NHS band 7 pay</a> for a closer look at that band.</p>
 <h2>Scotland, Wales and Northern Ireland</h2>
 <h3>NHS Scotland</h3>
 <p>Pay went up by 3.75% on 1 April 2026, and full time is now 36 hours a week. Scotland also has its own Income Tax and pension rates. The pay deal promises a rise at least 1 percentage point above average inflation for 2026. If inflation was above 2.75%, staff get a small extra rise, paid in March 2027.</p>
@@ -581,6 +587,51 @@ ${table('London supplement, 2026 to 2027', ['Zone', 'Share of basic pay', 'Least
 <ul><li>You have a tax code other than 1257L, or a second job.</li><li>You started, left or moved up a pay point part way through the year.</li><li>You pay for parking, a union, or a car or bike through salary sacrifice. See the <a href="/car-salary-sacrifice-calculator/">car salary sacrifice calculator</a>.</li><li>You are on maternity leave. Use the <a href="/nhs-maternity-pay-calculator/">NHS maternity pay calculator</a>.</li><li>Payroll works out tax each month, so figures can differ by a few pence.</li></ul>
 <p>This page is for Agenda for Change staff. Doctors, dentists and very senior managers have different contracts. If your job is at risk, the <a href="/nhs-redundancy-calculator/">NHS redundancy calculator</a> shows what you could get.</p>`,
     sources: ['nhsScale', 'scotScale', 'walesScale', 'niScale', 'niPolicy', 'nhsPen', 'scotPen', 'niPen', 'nhs', 'it', 'scotTax', 'loan'],
+  },
+  {
+    slug: 'nhs-band-7-pay',
+    nav: 'NHS band 7',
+    checked: '2026-12-31',
+    title: 'NHS Band 7 Pay 2026/27: Salary and Take-Home Pay',
+    description: 'NHS band 7 pay for 2026/27 is £49,387 to £56,515 in England. See monthly take-home pay, hourly rates, London pay, part-time pay, Scotland and Wales.',
+    h1: 'NHS band 7 pay',
+    summary: 'Salary, hourly rate and take-home pay for band 7, in all four nations.',
+    lead: `Band 7 pays ${whole(b7[0].salary)} to ${whole(b7[2].salary)} a year in England. That is ${whole(b7[0].takeHome / 12)} to ${whole(b7[2].takeHome / 12)} a month in your bank account.`,
+    calc: 'nhsPay',
+    example: { nation: 'england', band: '7', years: '0', time: 'full', hours: 30, zone: 'none', extra: 'no', nights: 0, sundays: 0, pension: 'yes', loan: 'none' },
+    form: nhsForm('7'),
+    button: 'Work out my take-home pay',
+    body: `<h2>Band 7 salary and take-home pay in England</h2>
+<p>There are three pay points. You move up after 2 years, then after 3 more, if you meet your employer’s standards.</p>
+${table('Band 7 full time, England 2026 to 2027', ['Years in band 7', 'Salary', 'Hourly rate', 'Take home a month'], ['Under 2', '2 to 4', '5 or more'].map((t, i) => [t, whole(b7[i].salary), gbp(b7[i].hourly), whole(b7[i].takeHome / 12)]))}
+<p>Take-home pay is after Income Tax, National Insurance and the NHS pension, with no student loan.</p>
+<h2>What comes off band 7 pay each month</h2>
+${table('Monthly deductions, full time in England', ['Each month', 'Starting pay', 'Middle', 'Top'], [['Before deductions', 'gross'], ['NHS pension', 'pensionPaid'], ['Income Tax', 'tax'], ['National Insurance', 'ni'], ['Take home', 'takeHome']].map(([t, k]) => [t, ...b7.map((r) => gbp(r[k] / 12))]))}
+<p>At the start and middle points you pay ${b7[0].pensionRate}% into the pension. At the top it is ${b7[2].pensionRate}%, because your pay is above £52,779. The pension comes off before tax is worked out. This keeps your taxable pay at the top to ${whole(b7[2].gross - b7[2].pensionPaid)}, so only ${whole(b7[2].gross - b7[2].pensionPaid - 50270)} of it is taxed at 40%.</p>
+<h2>Band 7 pay in Scotland, Wales and Northern Ireland</h2>
+${table('Band 7 full time, by nation', ['Nation', 'Start', 'Middle', 'Top', 'Take home a month'], [['England', 'england'], ['Scotland', 'scotland'], ['Wales', 'wales'], ['Northern Ireland', 'ni']].map(([t, nation]) => { const r = band7(nation); return [t, ...r.map((x) => whole(x.salary)), `${whole(r[0].takeHome / 12)} to ${whole(r[2].takeHome / 12)}`]; }))}
+<ul><li><strong>Scotland:</strong> pay is higher and full time is 36 hours, not 37.5. Income Tax and pension rates are higher too, so less of the difference reaches your bank account.</li><li><strong>Wales:</strong> uses its own scale, about 1.5% above England.</li><li><strong>Northern Ireland:</strong> still on the scale from 1 April 2025. We had not found a 2026/27 award when we checked on 31 December 2026.</li></ul>
+<h2>Band 7 pay in London</h2>
+${table('Band 7 with the London supplement, 2026 to 2027', ['Zone', 'Start', 'Middle', 'Top', 'Take home a month'], [['Inner London', 'inner'], ['Outer London', 'outer'], ['Fringe', 'fringe']].map(([t, zone]) => { const r = band7('england', { zone }); return [t, ...r.map((x) => whole(x.gross)), `${whole(r[0].takeHome / 12)} to ${whole(r[2].takeHome / 12)}`]; }))}
+<h2>Part-time band 7 pay</h2>
+${table('Band 7 part time, England 2026 to 2027', ['Hours a week', 'Starting pay', 'Take home a month', 'Top pay', 'Take home a month'], [34.5, 30, 28, 22.5, 18.75, 15].map((hours) => { const [x, , z] = band7('england', { hours }); return [hours, whole(x.gross), whole(x.takeHome / 12), whole(z.gross), whole(z.takeHome / 12)]; }))}
+<p>Working 30 hours is 80% of full time, but you keep about ${Math.round((band7('england', { hours: 30 })[0].takeHome / b7[0].takeHome) * 100)}% of the take-home pay at the starting point. This is because more of your pay falls inside your tax-free allowance.</p>
+<h2>Moving from band 6 to band 7</h2>
+<p>In England you start at the bottom of band 7 when you are promoted, and your years in the band start again. From the top of band 6 that is a rise of ${whole(b7[0].salary - b6.salary)} a year, or about <strong>${whole((b7[0].takeHome - b6.takeHome) / 12)} a month</strong> after deductions. The bigger rises come later, at 2 and 5 years.</p>
+<p>If you get regular unsocial hours pay in band 6, compare that too. Losing it can cancel out the rise. The handbook protects your old pay only if your working pattern stays much the same.</p>
+<h2>Band 7 or band 8a?</h2>
+<p>Band 8a starts at ${whole(a8.salary)}, which is ${whole(a8.salary - b7[2].salary)} more than the top of band 7. You take home about ${whole((a8.takeHome - b7[2].takeHome) / 12)} more a month. But band 7 is the highest band that gets paid overtime. Staff in bands 8 and 9 do not.</p>
+<h2>Overtime, nights and weekends</h2>
+<p>Overtime is paid at time and a half, or double time on public holidays. At the starting point in England that is ${gbp(b7[0].hourly * 1.5)} or ${gbp(b7[0].hourly * 2)} an hour before tax.</p>
+<p>Normal shifts at night or on a Saturday pay an extra 30%. Sundays and public holidays pay an extra 60%. Choose “Yes” for nights or weekends in the calculator to add them.</p>
+<h2>How much did band 7 go up in 2026?</h2>
+${table('Band 7 in England, before and after 1 April 2026', ['Years in band 7', '2025 to 2026', '2026 to 2027', 'Rise a year'], [['Under 2', 47810], ['2 to 4', 50273], ['5 or more', 54710]].map(([t, old], i) => [t, whole(old), whole(b7[i].salary), whole(b7[i].salary - old)]))}
+<p>This was the 3.3% pay award. Pay for 2027/28 will be on this page once it is confirmed.</p>
+<h2>What jobs are band 7?</h2>
+<p>NHS Health Careers gives these examples: communications manager, estates manager, high intensity therapist and advanced speech and language therapist. The band depends on the job, not your profession, so check the advert.</p>
+<h2>Other bands and leave</h2>
+<p>The <a href="/nhs-pay-calculator/">NHS pay calculator</a> has tables for every band and the full pension rates. For time off, use the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a>.</p>`,
+    sources: ['nhsScale', 'careers', 'scotScale', 'walesScale', 'niScale', 'nhsPen', 'scotPen', 'niPen', 'nhs', 'it', 'scotTax'],
   },
   {
     slug: 'nhs-annual-leave-calculator',
@@ -642,7 +693,7 @@ ${num('salary', 'Full-time salary a year', 39043, 'Use the full-time figure for 
 <p>In England, full-time pay above £80,000 is counted as £80,000. Full-time pay below £23,000 is counted as £23,000. The most anyone can get is £160,000. Both limits are reduced in line with your hours if you work part time. The handbook sections for Scotland, Wales and Northern Ireland do not have these limits.</p>
 <h2>NHS redundancy pay by band</h2>
 ${table('Full-time staff at the top of the band, England 2026 to 2027, before tax', ['Band', 'Salary', '5 years', '10 years', '20 years'], [['Band 2', 25272], ['Band 3', 27476], ['Band 4', 31157], ['Band 5', 39043], ['Band 6', 48117], ['Band 7', 56515], ['Band 8a', 64750], ['Band 8b', 77368], ['Band 8c', 91609]].map(([b, salary]) => [b, gbp0(salary), ...[5, 10, 20].map((years) => gbp0(Math.round(nhsRedundancy({ salary, hours: 37.5, years }).pay)))]))}
-<p>These use basic pay only, and are rounded to the nearest pound. To check your band and pay point, use the <a href="/nhs-pay-calculator/">NHS pay calculator</a>.</p>
+<p>These use basic pay only, and are rounded to the nearest pound. To check your band and pay point, use the <a href="/nhs-pay-calculator/">NHS pay calculator</a>, or see <a href="/nhs-band-7-pay/">band 7 pay</a>.</p>
 <h2>Is NHS redundancy pay tax free?</h2>
 <p>The first £30,000 is tax free. Anything above that is taxed as income in the year you get it. Pay for notice you did not work and for unused leave is separate, and is taxed.</p>
 <h2>What counts as a month’s pay</h2>
