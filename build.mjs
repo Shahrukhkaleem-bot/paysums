@@ -46,7 +46,7 @@ const shapes = {
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${shapes[name]}</svg>`;
 const pageIcon = {
   'redundancy-pay-calculator': 'case', 'pro-rata-salary-calculator': 'clock', 'statutory-sick-pay-calculator': 'sick', 'maternity-pay-calculator': 'baby',
-  'holiday-entitlement-calculator': 'sun', 'salary-sacrifice-calculator': 'swap', 'pension-contribution-calculator': 'pot', 'car-salary-sacrifice-calculator': 'car', 'employer-cost-calculator': 'people', 'nhs-pay-calculator': 'wallet', 'nhs-band-7-pay': 'wallet', 'nhs-annual-leave-calculator': 'calendar', 'nhs-redundancy-calculator': 'case', 'nhs-maternity-pay-calculator': 'baby',
+  'holiday-entitlement-calculator': 'sun', 'salary-sacrifice-calculator': 'swap', 'pension-contribution-calculator': 'pot', 'car-salary-sacrifice-calculator': 'car', 'employer-cost-calculator': 'people', 'nhs-pay-calculator': 'wallet', 'nhs-band-5-pay': 'wallet', 'nhs-band-6-pay': 'wallet', 'nhs-band-7-pay': 'wallet', 'nhs-annual-leave-calculator': 'calendar', 'nhs-redundancy-calculator': 'case', 'nhs-maternity-pay-calculator': 'baby',
 };
 const nhs = pages.filter((p) => p.slug.startsWith('nhs-'));
 const general = pages.filter((p) => !nhs.includes(p));
@@ -179,7 +179,9 @@ write('', layout({
 <div class="group-head" id="calculators"><h2>Pay and leave</h2><p>For most jobs in the UK.</p></div>
 ${cards(general, general.length % 3 === 2 ? ' six' : '')}
 <div class="group-head" id="nhs"><h2>For NHS staff</h2><p>These use NHS terms, which are often better than the legal minimum.</p></div>
-${cards(nhs, nhs.length % 3 === 2 ? ' six' : ' four')}
+${cards(nhs.filter((p) => !p.slug.includes('-band-')), ' four')}
+<div class="group-head"><h2>NHS pay by band</h2><p>Every pay point, with take-home pay.</p></div>
+${cards(nhs.filter((p) => p.slug.includes('-band-')))}
 <section class="trust"><h2>Why you can check our sums</h2><div>
 <div><h3>Official sources</h3><p>Rates come from GOV.UK and the NHS staff handbook. Every calculator links to the pages it uses.</p></div>
 <div><h3>Tested before publishing</h3><p>We test every calculator, against published examples where there are any. If a test fails, the change does not go live.</p></div>

@@ -24,7 +24,7 @@ Set `updated` in `site.config.json` to today: it is the date Google sees in the 
 Update `RATES` and `TAX` in `src/calc.js`, the figures written in `src/pages.mjs` and `src/ui.js`, `checked` in `site.config.json`, and `checked` on the salary sacrifice, pension and employer cost pages. Student loan thresholds and the first year shown by `carSacrifice` and `salarySacrifice` (`CAR_YEARS` in `src/calc.js`) change too. Remove "proposed" once rates are final.
 - Redundancy weekly limit from 6 April 2027: not found yet. Add it to the form and `RATES` when GOV.UK publishes it.
 - NHS pay: `NHS_PAY`, `NHS_PENSION` and `HCAS` in `src/calc.js`, plus the text on the NHS pay page. Northern Ireland is still on its 2025 to 2026 scale: update it as soon as its 2026 to 2027 award is published. Scotland may get a small extra rise in March 2027.
-- NHS band 7 page: the salary range in the description, last year's figures and the rise in the text of `nhs-band-7-pay`.
+- NHS band 5, 6 and 7 pages: the salary range in the description, last year's figures (`riseTable`) and the size of the rise in the text.
 - NHS pay bands (tables on the NHS redundancy and maternity pages), `NHS` in `src/calc.js`, and the bank holiday paragraph on the NHS leave page.
 - Sick pay £127.55 and maternity pay £201.11 are proposals: https://www.gov.uk/government/publications/benefit-and-pension-rates-2027-to-2028
 
