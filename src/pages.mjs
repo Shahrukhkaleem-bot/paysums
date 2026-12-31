@@ -1,4 +1,4 @@
-import { RATES, redundancy, redundancyWeeks, proRata, ssp, maternity, holiday, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice, pensionContribution, employerCost } from './calc.js';
+import { RATES, redundancy, redundancyWeeks, proRata, ssp, maternity, holiday, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS } from './calc.js';
 import { gbp, gbp0, day } from './ui.js';
 
 const GOV = 'https://www.gov.uk/';
@@ -27,7 +27,7 @@ Object.assign(src, {
   scotHours: ['https://www.publications.scot.nhs.uk/files/pcs-afc-2026-02.pdf', 'NHS Scotland 36-hour week'],
   walesLeave: ['https://heiw.nhs.wales/files/key-documents/policies/human-resources-policies/heiw-annual-leave-and-bank-holiday-policy-v1-pdf/', 'NHS Wales annual leave policy (HEIW)'],
 });
-const money = ['pay', 'salary', 'earned', 'listPrice', 'other'];
+const money = ['pay', 'salary', 'earned', 'listPrice', 'other', 'monthly', 'own'];
 Object.assign(src, {
   sac: [GOV + 'guidance/salary-sacrifice-and-the-effects-on-paye', 'Salary sacrifice for employers'],
   it: [GOV + 'income-tax-rates', 'Income Tax rates and Personal Allowances'],
@@ -43,6 +43,11 @@ Object.assign(src, {
   empAllow: [GOV + 'claim-employment-allowance', 'Employment Allowance'],
   levy: [GOV + 'guidance/pay-apprenticeship-levy', 'Apprenticeship Levy'],
   liab: [GOV + 'employers-liability-insurance', 'Employers’ liability insurance'],
+  carTax: [GOV + 'tax-company-benefits/tax-on-company-cars', 'Tax on company cars'],
+  opra: [GOV + 'hmrc-internal-manuals/employment-income-manual/eim44070', 'HMRC manual: cars and salary sacrifice'],
+  listPrice: [GOV + 'hmrc-internal-manuals/employment-income-manual/eim24105', 'HMRC manual: what list price means'],
+  eved: [GOV + 'government/publications/electric-vehicle-excise-duty-eved/electric-vehicle-excise-duty-eved', 'Electric Vehicle Excise Duty from April 2028'],
+  nhsSac: ['https://faq.nhsbsa.nhs.uk/knowledgebase/article/KA-04372/en-us', 'NHS Pensions: what is salary sacrifice?'],
   childBen: [GOV + 'child-benefit-tax-charge', 'High Income Child Benefit Charge'],
   penRelief: [GOV + 'tax-on-your-private-pension/pension-tax-relief', 'Tax relief on pension payments'],
 });
@@ -65,6 +70,8 @@ const exSmp = maternity({ due: '2027-06-16', start: '2027-05-31', pay: 520 });
 const month = (weekly) => gbp((weekly * 52) / 12);
 const exSac = salarySacrifice({ salary: 35000, amount: 5, unit: 'percent' });
 const exCar = salarySacrifice({ salary: 50000, amount: 500, unit: 'month', type: 'car', listPrice: 35000 });
+const exEv = carSacrifice({ salary: 40000, monthly: 450, listPrice: 32000 });
+const exPlug = carSacrifice({ salary: 40000, monthly: 450, listPrice: 40000, type: 'plugin', range: 50 });
 const ex100 = salarySacrifice({ salary: 110000, amount: 10000 });
 const exPen = pensionContribution({ salary: 30000, employee: 5, employer: 3 });
 const ex40 = pensionContribution({ salary: 60000, employee: 5, employer: 3, basis: 'all', method: 'source' });
@@ -284,7 +291,7 @@ ${table('Minimum holiday by days worked', ['Days a week', 'Days of holiday', 'Ho
     slug: 'salary-sacrifice-calculator',
     nav: 'Salary sacrifice',
     checked: '2026-12-31',
-    title: 'Salary Sacrifice Calculator UK 2026/27: Pension and Car',
+    title: 'Salary Sacrifice Calculator UK 2026/27: Tax You Save',
     description: 'See how much tax and National Insurance salary sacrifice saves you, and your new take-home pay. For pensions, electric cars and cycle to work.',
     h1: 'Salary sacrifice calculator',
     summary: 'Tax and National Insurance saved on a pension, electric car or bike, and your new take-home pay.',
@@ -316,9 +323,9 @@ ${table('Giving up 5% of salary, 2026 to 2027', ['Salary', 'Into pension', 'You 
 <p>You get Income Tax relief on pension payments either way. What salary sacrifice adds is the National Insurance saving. That is 8% of the pay you give up between £12,570 and £50,270, and 2% above that.</p>
 <p>Your employer also saves 15% National Insurance. Some employers add part or all of that to your pension, so it is worth asking. To see what goes in each month under each method, use the <a href="/pension-contribution-calculator/">pension contribution calculator</a>.</p>
 <h2>Electric car salary sacrifice</h2>
-<p>You give up pay to cover the cost of the car, and pay tax on having it. For a fully electric car in 2026 to 2027, 4% of the list price counts as income. The rate goes up to 5% in 2027 to 2028, 7% in 2028 to 2029 and 9% in 2029 to 2030.</p>
-<p>For example, you earn £50,000, give up £500 a month, and choose a car with a list price of £35,000. You save ${gbp0(exCar.taxSaved)} in Income Tax and ${gbp0(exCar.niSaved)} in National Insurance, and pay ${gbp0(exCar.carTax)} in tax on the car. The £500 a month costs you <strong>${gbp0(exCar.drop / 12)}</strong> a month.</p>
-<p>Use the car option only for fully electric cars. Petrol, diesel and hybrid cars are taxed at higher rates. Before you sign, ask what you would pay if you left your job early.</p>
+<p>You give up pay to cover the cost of the car, and pay tax on having it. For a fully electric car in 2026 to 2027, 4% of the list price counts as income. That goes up each year.</p>
+<p>For example, you earn £50,000, give up £500 a month, and choose a car with a list price of £35,000. The £500 a month costs you <strong>${gbp0(exCar.drop / 12)}</strong> a month.</p>
+<p>For hybrids, petrol cars and the cost in later years, use the <a href="/car-salary-sacrifice-calculator/">car salary sacrifice calculator</a>.</p>
 <h2>Cycle to work</h2>
 <p>There is normally no tax to pay on a bike or safety equipment from a cycle to work scheme. You save Income Tax and National Insurance on all the pay you give up. Ask your employer what it costs to keep the bike at the end.</p>
 <h2>Salary sacrifice changes in April 2029</h2>
@@ -333,6 +340,57 @@ ${table('Extra National Insurance a year from April 2029, at today’s rates', [
 <h2>What this calculator assumes</h2>
 <p>It treats this job as your only income, with the standard Personal Allowance and the same pay all year. Your payslip can differ by a few pence. It does not take off pension payments you already make.</p>`,
     sources: ['sac', 'rates', 'it', 'scotTax', 'sac2029', 'sacAct', 'ev', 'evFuture', 'loan', 'childBen', 'penRelief'],
+  },
+  {
+    slug: 'car-salary-sacrifice-calculator',
+    nav: 'Car salary sacrifice',
+    checked: '2026-12-31',
+    title: 'Car Salary Sacrifice Calculator UK 2026/27: EV and Hybrid',
+    description: 'See what a salary sacrifice car really costs each month after tax, now and up to 2030. For electric, plug-in hybrid and petrol cars.',
+    h1: 'Car salary sacrifice calculator',
+    summary: 'The real monthly cost of an electric, hybrid or petrol car, now and up to 2030.',
+    lead: 'Enter the figures from your quote to see what the car really costs you each month, and how that changes as car tax goes up.',
+    calc: 'carSacrifice',
+    example: { type: 'electric', monthly: 450, listPrice: 32000, range: 50, co2: 110, salary: 40000, nation: 'uk', hours: 37.5, own: 0 },
+    form: `${select('type', 'Type of car', [['electric', 'Fully electric'], ['plugin', 'Plug-in hybrid'], ['other', 'Petrol or other hybrid']], 'electric')}
+<div data-when="type:plugin" hidden>${num('range', 'Miles it can go on electric power', 50, 'Look for “electric range” on your quote.')}</div>
+<div data-when="type:other" hidden>${num('co2', 'CO2 emissions (g/km)', 110)}</div>
+${num('monthly', 'Pay you give up each month', 450, 'The amount before tax on your quote.')}
+${num('listPrice', 'Car’s list price (P11D value)', 32000, 'The new price with VAT and extras, even if you got a discount.')}
+${num('salary', 'Yearly salary before tax', 40000)}
+<div class="pair">${select('nation', 'Where you live', [['uk', 'England, Wales or NI'], ['scotland', 'Scotland']], 'uk')}${num('hours', 'Hours you work a week', 37.5)}</div>
+${num('own', 'Monthly cost if you got the car yourself', 0, 'Optional. Add insurance, servicing and tyres if the scheme includes them.')}`,
+    button: 'Work out the monthly cost',
+    body: `<h2>How does car salary sacrifice work?</h2>
+<p>Your employer leases a car for you, and you accept a lower salary in return. You pay less Income Tax and National Insurance because your salary is lower. You then pay some tax for having the car, called company car tax or benefit in kind.</p>
+<p>So the real cost is: <strong>pay you give up − tax and National Insurance saved + tax on the car</strong>.</p>
+<h3>Example: an electric car</h3>
+<p>Alex earns £40,000 and gives up £450 a month for an electric car with a list price of £32,000. Each month Alex saves ${gbp0(exEv.taxSaved / 12)} in Income Tax and ${gbp0(exEv.niSaved / 12)} in National Insurance. The tax on the car is ${gbp(exEv.years[0].carTax / 12)}. The car costs Alex <strong>${gbp(exEv.years[0].cost / 12)}</strong> a month, not £450.</p>
+<h2>Cost of a £450 a month electric car by salary</h2>
+${table('Real monthly cost, electric car with a £32,000 list price', ['Salary', '2026 to 2027', '2028 to 2029', '2029 to 2030'], [35000, 40000, 50000, 60000, 80000, 110000].map((salary) => { const y = carSacrifice({ salary, monthly: 450, listPrice: 32000 }).years; return [gbp0(salary), gbp(y[0].cost / 12), gbp(y[2].cost / 12), gbp(y[3].cost / 12)]; }))}
+<p>These are for England, Wales and Northern Ireland, if tax bands stay the same. The saving is bigger if you pay 40% tax.</p>
+<h2>Company car tax rates up to 2030</h2>
+<p>You are taxed on a percentage of the car’s list price. The percentage goes up over the years, so check every year of your lease and not just the first.</p>
+${table('Percentage of the list price you are taxed on', ['Type of car', '2026/27', '2027/28', '2028/29', '2029/30', '2030/31'], [['Fully electric', { type: 'electric' }], ['Plug-in hybrid, 130+ electric miles', { type: 'plugin', range: 130 }], ['Plug-in hybrid, 70 to 129', { type: 'plugin', range: 70 }], ['Plug-in hybrid, 40 to 69', { type: 'plugin', range: 40 }], ['Plug-in hybrid, 30 to 39', { type: 'plugin', range: 30 }], ['Plug-in hybrid, under 30', { type: 'plugin', range: 29 }], ['Petrol, 100g/km CO2', { type: 'other', co2: 100 }], ['Petrol, 130g/km CO2', { type: 'other', co2: 130 }]].map(([name, car]) => [name, ...CAR_YEARS.map((y) => carRate(y, car) + '%')]))}
+<p>To find your yearly tax, multiply the list price by the percentage, then by your tax rate. For a £32,000 electric car in 2026 to 2027, that is £32,000 × 4% × 20% = £256 a year.</p>
+<h2>Plug-in hybrids get much dearer in April 2028</h2>
+<p>From April 2028 all plug-in hybrids with CO2 of 50g/km or less are taxed at 18%, however far they can go on electric power. For example, a £40,000 car with 50 electric miles is taxed at 10% now. For someone who pays 20% tax, the tax goes from ${gbp0(exPlug.years[0].carTax / 12)} to ${gbp0(exPlug.years[2].carTax / 12)} a month.</p>
+<h2>Petrol and other hybrid cars</h2>
+<p>If CO2 is over 75g/km, you do not save Income Tax in the normal way. You are taxed on the car’s value or the pay you give up, whichever is higher. You still save National Insurance, but that is only 8% or 2%. This is why most schemes offer electric cars.</p>
+<h2>Is car salary sacrifice worth it?</h2>
+<p>Compare it with the full cost of getting the same car yourself. Many schemes include insurance, servicing and tyres, so add those to your own figure. The calculator shows the difference if you fill in the last box.</p>
+<p>It is more likely to be worth it if you want a new electric car, pay 40% tax and expect to stay in your job. An older car that you buy yourself may still cost less overall.</p>
+<h2>What to check before you sign</h2>
+<ul><li><strong>Leaving your job.</strong> Ask what you pay if you resign, are made redundant or go on long-term sick or parental leave.</li><li><strong>Minimum wage.</strong> Your pay cannot fall below it after the car is taken off.</li><li><strong>Pension.</strong> Ask if your pension is worked out on your old or your new salary.</li><li><strong>Maternity and sick pay.</strong> A lower salary can reduce them. See the <a href="/maternity-pay-calculator/">maternity pay calculator</a>.</li><li><strong>Mileage and damage.</strong> Check the mileage limit and the charges when you hand the car back.</li><li><strong>Pay per mile.</strong> The government plans to charge 3p a mile for electric cars and 1.5p for plug-in hybrids from April 2028. For 8,000 miles in an electric car, that is £240 a year. Ask who pays it.</li></ul>
+<h2>Car salary sacrifice in the NHS</h2>
+<p>The tax works in the same way. The big difference is your pension: pay you give up does not count towards your NHS Pension. You pay less into it, and you build up less pension while you have the car.</p>
+<p>If you have benefits in the older 1995 or 2008 sections, giving up pay in the years before you retire can have a bigger effect. Ask your payroll or pensions team before you sign.</p>
+<h2>Can you keep the car at the end?</h2>
+<p>Normally you hand it back. Some schemes offer to sell it to you, but you do not own it during the lease.</p>
+<h2>What this calculator assumes</h2>
+<p>It assumes you have the car for the whole tax year, pay nothing upfront, and this job is your only income. It does not cover diesel cars, which can be taxed at 4 percentage points more. Your quote may also deal with VAT or your employer’s savings in its own way.</p>
+<p>For a pension or a bike, use the main <a href="/salary-sacrifice-calculator/">salary sacrifice calculator</a>.</p>`,
+    sources: ['evFuture', 'ev', 'carTax', 'opra', 'listPrice', 'eved', 'sac', 'rates', 'it', 'scotTax', 'nhsSac'],
   },
   {
     slug: 'pension-contribution-calculator',

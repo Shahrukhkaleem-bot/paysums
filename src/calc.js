@@ -234,7 +234,6 @@ export const TAX = {
   ni: { from: 12570, upper: 50270, main: 0.08, above: 0.02 },
   employerNi: { from: 5000, rate: 0.15 },
   loans: { 1: [26900, 0.09], 2: [29385, 0.09], 4: [33795, 0.09], 5: [25000, 0.09], pg: [21000, 0.06] },
-  electricCar: 0.04,
   pensionNiLimit2029: 2000,
   pension: { from: 6240, to: 50270, trigger: 10000, employer: 3, total: 8 },
   employmentAllowance: 10500,
@@ -257,7 +256,7 @@ export const loanRepayment = (pay, plan) => (TAX.loans[plan] ? round(Math.max(0,
 export function salarySacrifice({ salary, amount, unit = 'year', type = 'pension', nation = 'uk', loan = 'none', listPrice = 0, share = 0, hours = 37.5 }) {
   const given = round(unit === 'percent' ? (salary * amount) / 100 : unit === 'month' ? amount * 12 : amount, 2);
   const pay = round(salary - given, 2);
-  const benefit = type === 'car' ? Math.floor(listPrice * TAX.electricCar) : 0;
+  const benefit = type === 'car' ? Math.floor((listPrice * carRate(2026, { type: 'electric' })) / 100) : 0;
   const taxSaved = round(incomeTax(salary, nation) - incomeTax(pay, nation), 2);
   const carTax = round(incomeTax(pay + benefit, nation) - incomeTax(pay, nation), 2);
   const niSaved = round(employeeNi(salary) - employeeNi(pay), 2);
@@ -308,5 +307,38 @@ export function employerCost({ salary, staff = 1, pension = 3, basis = 'band', c
     perPerson: round(total / staff, 2),
     above: round(((total - pay) / pay) * 100, 1),
     hourly: round(total / staff / ((52 - 5.6) * hours), 2),
+  };
+}
+
+// Company car tax percentages by the year each tax year starts, from Budget 2026 Annex A.
+export const CAR_YEARS = [2026, 2027, 2028, 2029, 2030];
+const ELECTRIC = [4, 5, 7, 9, 10];
+const PLUG_IN = [[130, 4, 5], [70, 7, 8], [40, 10, 11], [30, 14, 15], [0, 16, 17]]; // [electric miles, 2026, 2027]
+const CAR_CAP = [37, 37, 38, 39, 40];
+export function carRate(year, { type, range = 0, co2 = 0 }) {
+  const i = CAR_YEARS.indexOf(year);
+  if (type === 'electric') return ELECTRIC[i];
+  if (type === 'plugin') return i < 2 ? PLUG_IN.find(([miles]) => range >= miles)[i + 1] : 16 + i;
+  const base = co2 >= 70 ? 21 + Math.floor((Math.max(co2, 75) - 75) / 5) : 18 + Math.floor((co2 - 50) / 5);
+  return Math.min(CAR_CAP[i], i === 0 ? (co2 >= 70 ? base : base - 1) : base + i - 1);
+}
+export function carSacrifice({ salary, monthly, listPrice, type = 'electric', range = 0, co2 = 0, nation = 'uk', hours = 37.5 }) {
+  const given = round(monthly * 12, 2);
+  const pay = round(salary - given, 2);
+  const taxSaved = round(incomeTax(salary, nation) - incomeTax(pay, nation), 2);
+  const niSaved = round(employeeNi(salary) - employeeNi(pay), 2);
+  // Above 75g/km the pay given up is taxed instead, if it is higher (HMRC manual EIM44070).
+  const payTaxed = type === 'other' && co2 > 75;
+  const years = CAR_YEARS.slice(0, 4).map((year) => {
+    const rate = carRate(year, { type, range, co2 });
+    const value = Math.floor((listPrice * rate) / 100);
+    const taxable = payTaxed ? Math.max(value, given) : value;
+    const carTax = round(incomeTax(pay + taxable, nation) - incomeTax(pay, nation), 2);
+    return { year, rate, taxable, carTax, cost: round(given - taxSaved - niSaved + carTax, 2) };
+  });
+  const before = round(salary - incomeTax(salary, nation) - employeeNi(salary), 2);
+  return {
+    given, pay, taxSaved, niSaved, years, before, payTaxed: payTaxed && years[0].taxable === given,
+    after: round(before - years[0].cost, 2), hourly: round(pay / 52 / hours, 2),
   };
 }

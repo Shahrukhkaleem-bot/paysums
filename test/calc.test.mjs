@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity, incomeTax, employeeNi, employerNi, loanRepayment, salarySacrifice, pensionContribution, employerCost } from '../src/calc.js';
+import { redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity, incomeTax, employeeNi, employerNi, loanRepayment, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS } from '../src/calc.js';
 
 // Expected values marked (gov) come from the tests in GOV.UK's own open source calculators.
 test('redundancy matches the GOV.UK test cases (gov)', () => {
@@ -188,4 +188,50 @@ test('employer cost: National Insurance, pension, allowance and lower-rate staff
   assert.equal(employerCost({ salary: 30000, category: 'reduced' }).ni, 0);
   assert.equal(employerCost({ salary: 60270, category: 'reduced' }).ni, 1500);
   assert.equal(employerCost({ salary: 4000, allowanceClaimed: true }).ni, 0);
+});
+
+test('car tax percentages match every row of the Budget 2026 table', () => {
+  const official = [
+    [{ type: 'electric' }, [4, 5, 7, 9, 10]],
+    [{ type: 'plugin', range: 130 }, [4, 5, 18, 19, 20]],
+    [{ type: 'plugin', range: 70 }, [7, 8, 18, 19, 20]],
+    [{ type: 'plugin', range: 40 }, [10, 11, 18, 19, 20]],
+    [{ type: 'plugin', range: 30 }, [14, 15, 18, 19, 20]],
+    [{ type: 'plugin', range: 29 }, [16, 17, 18, 19, 20]],
+    [{ type: 'other', co2: 54 }, [17, 18, 19, 20, 21]],
+    [{ type: 'other', co2: 59 }, [18, 19, 20, 21, 22]],
+    [{ type: 'other', co2: 64 }, [19, 20, 21, 22, 23]],
+    [{ type: 'other', co2: 69 }, [20, 21, 22, 23, 24]],
+    [{ type: 'other', co2: 74 }, [21, 21, 22, 23, 24]],
+    [{ type: 'other', co2: 79 }, [21, 21, 22, 23, 24]],
+    [{ type: 'other', co2: 84 }, [22, 22, 23, 24, 25]],
+    [{ type: 'other', co2: 89 }, [23, 23, 24, 25, 26]],
+    [{ type: 'other', co2: 94 }, [24, 24, 25, 26, 27]],
+    [{ type: 'other', co2: 99 }, [25, 25, 26, 27, 28]],
+    [{ type: 'other', co2: 104 }, [26, 26, 27, 28, 29]],
+    [{ type: 'other', co2: 109 }, [27, 27, 28, 29, 30]],
+    [{ type: 'other', co2: 114 }, [28, 28, 29, 30, 31]],
+    [{ type: 'other', co2: 119 }, [29, 29, 30, 31, 32]],
+    [{ type: 'other', co2: 124 }, [30, 30, 31, 32, 33]],
+    [{ type: 'other', co2: 129 }, [31, 31, 32, 33, 34]],
+    [{ type: 'other', co2: 134 }, [32, 32, 33, 34, 35]],
+    [{ type: 'other', co2: 139 }, [33, 33, 34, 35, 36]],
+    [{ type: 'other', co2: 144 }, [34, 34, 35, 36, 37]],
+    [{ type: 'other', co2: 149 }, [35, 35, 36, 37, 38]],
+    [{ type: 'other', co2: 154 }, [36, 36, 37, 38, 39]],
+    [{ type: 'other', co2: 159 }, [37, 37, 38, 39, 40]],
+    [{ type: 'other', co2: 160 }, [37, 37, 38, 39, 40]],
+  ];
+  for (const [car, rates] of official) assert.deepEqual(CAR_YEARS.map((y) => carRate(y, car)), rates, JSON.stringify(car));
+});
+test('car salary sacrifice: electric, over 75g/km, and same answer as the main calculator', () => {
+  const e = carSacrifice({ salary: 40000, monthly: 450, listPrice: 32000 });
+  assert.deepEqual([e.given, e.taxSaved, e.niSaved, e.years[0].carTax, e.years[0].cost], [5400, 1080, 432, 256, 4144]);
+  assert.deepEqual(e.years.map((y) => y.carTax), [256, 320, 448, 576]);
+  const main = salarySacrifice({ salary: 60000, amount: 500, unit: 'month', type: 'car', listPrice: 35000 });
+  assert.equal(carSacrifice({ salary: 60000, monthly: 500, listPrice: 35000 }).years[0].cost, main.drop);
+  const p = carSacrifice({ salary: 40000, monthly: 450, listPrice: 20000, type: 'other', co2: 110 });
+  assert.deepEqual([p.years[0].rate, p.years[0].taxable, p.payTaxed], [28, 5600, false]); // car value above the 5,400 given up
+  const q = carSacrifice({ salary: 40000, monthly: 500, listPrice: 20000, type: 'other', co2: 110 });
+  assert.deepEqual([q.years[0].taxable, q.payTaxed, q.years[0].cost], [6000, true, 5520]); // only National Insurance saved
 });

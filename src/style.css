@@ -120,6 +120,7 @@ tbody tr:last-child>*{border-bottom:0}
 thead th{background:var(--tint);font-weight:650}
 tbody th{font-weight:600}
 .slip th,.slip td{padding:.5rem .25rem;font-size:.95rem}.slip thead th{background:none}
+.slip .years{margin:.5rem clamp(1.25rem,3vw,2rem) 0}.years caption,.years th:first-child,.years td:first-child{padding-left:0}.years tr>:last-child{padding-right:0;text-align:right}
 .dense th,.dense td{padding:.35rem .36rem;text-align:right;font-size:.9rem}.dense th:first-child{padding-left:1rem}.dense tr>:last-child{padding-right:1rem}
 .dense th:first-child{position:sticky;left:0;background:var(--tint)}
 

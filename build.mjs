@@ -35,13 +35,14 @@ const shapes = {
   swap: '<path d="M4 8.5h15M15 4.5l4 4-4 4M20 15.5H5M9 11.5l-4 4 4 4"/>',
   pot: '<path d="M4 12h16l-1.6 8H5.6zM12 12V3M8.5 6.5 12 3l3.5 3.5"/>',
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2.2.8 3.5 2.8 3.5 5.5"/>',
+  car: '<path d="M4 16.5v-4l2-5.5h12l2 5.5v4zM4 12.5h16M6 16.5V19M18 16.5V19M7.5 14.5h1M15.5 14.5h1"/>',
   tick: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.7 2.7L16 9.5"/>',
   mail: '<path d="M3.5 6h17v12.5h-17zM4 6.5l8 6.5 8-6.5"/>',
 };
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${shapes[name]}</svg>`;
 const pageIcon = {
   'redundancy-pay-calculator': 'case', 'pro-rata-salary-calculator': 'clock', 'statutory-sick-pay-calculator': 'sick', 'maternity-pay-calculator': 'baby',
-  'holiday-entitlement-calculator': 'sun', 'salary-sacrifice-calculator': 'swap', 'pension-contribution-calculator': 'pot', 'employer-cost-calculator': 'people', 'nhs-annual-leave-calculator': 'calendar', 'nhs-redundancy-calculator': 'case', 'nhs-maternity-pay-calculator': 'baby',
+  'holiday-entitlement-calculator': 'sun', 'salary-sacrifice-calculator': 'swap', 'pension-contribution-calculator': 'pot', 'car-salary-sacrifice-calculator': 'car', 'employer-cost-calculator': 'people', 'nhs-annual-leave-calculator': 'calendar', 'nhs-redundancy-calculator': 'case', 'nhs-maternity-pay-calculator': 'baby',
 };
 const nhs = pages.filter((p) => p.slug.startsWith('nhs-'));
 const general = pages.filter((p) => !nhs.includes(p));
@@ -179,7 +180,7 @@ write('how-we-check', layout({
 <h2>Where the figures come from</h2><p>Rates and rules come from GOV.UK. NHS rules come from the NHS terms and conditions of service handbook, published by NHS Employers. Each calculator lists the exact pages it uses. The last full check was on ${day(cfg.checked)}.</p>
 <h2>How we test the sums</h2><p>GOV.UK publishes the code of its own calculators. We run our redundancy, holiday and maternity sums against its test cases, and our sick pay sums against its published daily tables. The site is not published if a test fails.</p>
 <p>The NHS calculators are tested against the handbook’s rules and the worked example that NHS Employers publishes.</p>
-<p>We did not find an official calculator to compare our salary sacrifice and employer cost pages with. We test them against sums worked out from the published tax and National Insurance rates.</p>
+<p>We did not find an official calculator to compare our salary sacrifice, car and employer cost pages with. We test them against sums worked out from the published tax and National Insurance rates.</p>
 <h2>Proposed rates</h2><p>Some April 2027 rates are government proposals. We mark them as proposed until they are final.</p>
 <h2>What the results leave out</h2><p>The results are before tax. They show the legal minimum, not extra pay in your contract. They cannot decide a dispute. If your employer’s figure is different, ask them to show how they worked it out.</p></article></div>`,
 }));

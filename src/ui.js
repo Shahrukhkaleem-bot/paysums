@@ -1,7 +1,7 @@
 import {
   RATES, NHS, toDate, validIso, addDays, redundancy, proRata, ssp, maternity,
   holiday, irregularHoliday, inLeaveYear, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice,
-  pensionContribution, employerCost,
+  pensionContribution, employerCost, carSacrifice,
 } from './calc.js';
 
 export const gbp = (n) => '£' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -14,6 +14,7 @@ function slip(label, total, rows, notes = []) {
     `<dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` +
     notes.map((n) => `<p class="note">${n}</p>`).join('');
 }
+const round2 = (n) => Math.round(n * 100) / 100;
 const fail = (field, message) => ({ field, message });
 const weekTable = (weeks) => `<details><summary>See all 39 weeks</summary><table><thead><tr><th scope="col">Week</th><th scope="col">Starts</th><th scope="col">Pay</th></tr></thead><tbody>${
   weeks.map((w, i) => `<tr><td>${i + 1}</td><td>${day(w.from)}</td><td>${gbp(w.amount)}</td></tr>`).join('')
@@ -190,6 +191,33 @@ export const calculators = {
       ['Take-home pay after', `${gbp(r.after / 12)} a month`],
       ...(pension ? [['Goes into your pension', `${gbp(r.given + r.added)} a year`], ['National Insurance your employer saves', gbp(r.employerSaved)]] : []),
     ], notes) };
+  },
+
+  carSacrifice(v) {
+    if (!(v.salary > 0)) return fail('salary', 'Enter your yearly salary before tax, for example 40000.');
+    if (!(v.monthly > 0)) return fail('monthly', 'Enter the monthly amount on your quote, for example 450.');
+    if (!(v.listPrice > 0)) return fail('listPrice', 'Enter the car’s list price, for example 32000.');
+    if (v.type === 'plugin' && !(v.range >= 1)) return fail('range', 'Enter how many miles it can go on electric power.');
+    if (v.type === 'other' && !(v.co2 >= 51)) return fail('co2', 'Enter the car’s CO2 figure, 51 or higher.');
+    if (!(v.hours > 0 && v.hours <= 80)) return fail('hours', 'Enter your weekly hours from 1 to 80.');
+    if (v.own < 0) return fail('own', 'Enter what you would pay yourself, or leave this empty.');
+    if (v.monthly * 12 >= v.salary) return fail('monthly', 'This is all of your salary or more. Enter a smaller amount.');
+    const r = carSacrifice(v);
+    const now = r.years[0];
+    const notes = [];
+    if (r.hourly < RATES.minimumWage21.april2026) notes.push(`<strong>This may not be allowed.</strong> It would leave you with ${gbp(r.hourly)} an hour. Your pay cannot go below the minimum wage, which is ${gbp(RATES.minimumWage21.april2026)} if you are 21 or over.`);
+    if (r.payTaxed) notes.push('This car’s CO2 is over 75g/km, so you are taxed on the pay you give up instead of the car’s value. You save National Insurance only.');
+    const gap = v.own > 0 ? round2(v.own - now.cost / 12) : 0;
+    return { html: slip('The car costs you each month', gbp(now.cost / 12), [
+      ['Pay you give up', gbp(r.given / 12)],
+      ['Income Tax saved', gbp(r.taxSaved / 12)],
+      ['National Insurance saved', gbp(r.niSaved / 12)],
+      ['Tax to pay on the car', gbp(now.carTax / 12)],
+      ['Take-home pay before', gbp(r.before / 12)],
+      ['Take-home pay after', gbp(r.after / 12)],
+      ...(v.own > 0 ? [[gap >= 0 ? 'Cheaper than paying yourself by' : 'Dearer than paying yourself by', gbp(Math.abs(gap))]] : []),
+    ], notes) + `<div class="years"><table><caption>Monthly cost if your pay stays the same</caption><thead><tr><th scope="col">Tax year</th><th scope="col">Car tax rate</th><th scope="col">Cost to you</th></tr></thead><tbody>${
+      r.years.map((y) => `<tr><td>${y.year}/${y.year - 1999}</td><td>${r.payTaxed && y.taxable === r.given ? 'On your pay' : `${y.rate}%`}</td><td>${gbp(y.cost / 12)}</td></tr>`).join('')}</tbody></table></div>` };
   },
 
   pension(v) {
