@@ -9,9 +9,12 @@ export const gbp0 = (n) => '£' + n.toLocaleString('en-GB', { maximumFractionDig
 export const day = (iso) => toDate(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-function slip(label, total, rows, notes = []) {
+// A row can carry an amount and a colour; those rows also make up the bar under the total.
+function slip(label, total, rows, notes = [], home = 0) {
+  const bar = home ? [[, , home, 'lime'], ...rows.filter((r) => r[2])] : [];
   return `<p class="slip-label">${label}</p><p class="slip-total">${total}</p>` +
-    `<dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` +
+    (home ? `<div class="split" aria-hidden="true">${bar.map(([, , n, c]) => `<i style="--n:${Math.round(n)};--c:var(--${c})"></i>`).join('')}</div>` : '') +
+    `<dl>${rows.map(([k, v, n, c]) => `<div><dt>${n && home ? `<span class="dot" style="--c:var(--${c})"></span>` : ''}${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` +
     notes.map((n) => `<p class="note">${n}</p>`).join('');
 }
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -292,13 +295,13 @@ export const calculators = {
       ...(r.london ? [['London supplement', `${gbp(r.london)} a year`]] : []),
       ...(r.unsocial ? [['Unsocial hours pay', `${gbp(r.unsocial)} a year`]] : []),
       ['Pay before deductions', each(r.gross)],
-      ...(r.pensionRate ? [[`NHS pension, ${r.pensionRate}%`, each(r.pensionPaid)]] : []),
-      ['Income Tax', each(r.tax)],
-      ['National Insurance', each(r.ni)],
-      ...(v.loan === 'none' ? [] : [['Student loan', each(r.repay)]]),
+      ...(r.pensionRate ? [[`NHS pension, ${r.pensionRate}%`, each(r.pensionPaid), r.pensionPaid, 'sun']] : []),
+      ['Income Tax', each(r.tax), r.tax, 'pink'],
+      ['National Insurance', each(r.ni), r.ni, 'sky'],
+      ...(v.loan === 'none' ? [] : [['Student loan', each(r.repay), r.repay, 'rose']]),
       ['Take-home pay a year', gbp(r.takeHome)],
       ['Basic hourly rate', gbp(r.hourly)],
-    ], notes) };
+    ], notes, r.takeHome) };
   },
 
   nhsLeave(v) {
@@ -371,6 +374,8 @@ export function readForm(form) {
     if (el.type === 'checkbox') {
       v[el.name] ||= [];
       if (el.checked) v[el.name].push(Number(el.value));
+    } else if (el.type === 'radio') {
+      if (el.checked) v[el.name] = el.value;
     } else if (el.dataset.type === 'number') {
       const text = el.value.replace(/[£,\s]/g, '');
       v[el.name] = text === '' ? NaN : Number(text);
@@ -389,6 +394,18 @@ export function start(doc) {
     el.hidden = !values.split(',').includes(form.elements[name].value);
   });
   toggle();
+  // On small screens the result sits below the form, so a bar at the bottom shows the total until the result is in view.
+  const peek = doc.querySelector('.peek');
+  const showPeek = () => {
+    const box = form.getBoundingClientRect();
+    const total = out.querySelector('.slip-total');
+    peek.hidden = out.hidden || !total || box.top > innerHeight - 160 || total.getBoundingClientRect().top < innerHeight - 20;
+    if (peek.hidden) return;
+    peek.firstChild.textContent = out.querySelector('.slip-label').textContent;
+    peek.lastChild.textContent = total.textContent;
+  };
+  addEventListener('scroll', showPeek, { passive: true });
+  addEventListener('resize', showPeek);
   const run = (focus) => {
     form.querySelectorAll('[aria-invalid]').forEach((el) => {
       el.removeAttribute('aria-invalid');
@@ -399,6 +416,7 @@ export function start(doc) {
     error.textContent = r.message || '';
     out.hidden = !!r.message;
     if (r.message) {
+      peek.hidden = true;
       const el = form.elements[r.field];
       const target = el.length && !el.tagName ? el[0] : el;
       target.setAttribute('aria-invalid', 'true');
@@ -408,6 +426,7 @@ export function start(doc) {
     }
     out.innerHTML = r.html;
     doc.getElementById('example').hidden = true;
+    showPeek();
   };
   form.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -415,4 +434,11 @@ export function start(doc) {
     if (!out.hidden && out.getBoundingClientRect().bottom > innerHeight) out.scrollIntoView({ block: 'nearest' });
   });
   form.addEventListener('change', () => { toggle(); run(false); });
+  // Update while typing, but leave an unfinished number alone until the person moves on.
+  let wait;
+  form.addEventListener('input', () => {
+    clearTimeout(wait);
+    wait = setTimeout(() => { if (calculators[form.dataset.calc](readForm(form)).html) run(false); }, 350);
+  });
+  showPeek();
 }

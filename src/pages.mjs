@@ -66,8 +66,11 @@ const num = (name, label, value, hint = '', extra = '') => {
 };
 const date = (name, label, value, hint = '') =>
   `<div><label for="${name}">${label}${hint && `<span class="hint">${hint}</span>`}</label><input id="${name}" name="${name}" type="date" value="${value}"></div>`;
-const select = (name, label, options, chosen) =>
-  `<div><label for="${name}">${label}</label><select id="${name}" name="${name}">${options.map(([v, t]) => `<option value="${v}"${v === chosen ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+// Two or three short choices become a row of buttons; longer lists stay a drop-down.
+const short = (options) => options.length < 4 && options.every(([, t]) => t.length <= (options.length === 2 ? 9 : 5));
+const select = (name, label, options, chosen) => short(options)
+  ? `<fieldset class="seg"><legend>${label}</legend><div>${options.map(([v, t]) => `<label><input type="radio" name="${name}" value="${v}"${v === chosen ? ' checked' : ''}>${t}</label>`).join('')}</div></fieldset>`
+  : `<div><label for="${name}">${label}</label><select id="${name}" name="${name}">${options.map(([v, t]) => `<option value="${v}"${v === chosen ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
 const period = (chosen) => select('period', 'That pay is per', [['week', 'Week'], ['month', 'Month'], ['year', 'Year']], chosen);
 const table = (caption, head, rows, cls = '') =>
   `<div class="scroll" tabindex="0" role="region" aria-label="${caption}"><table${cls && ` class="${cls}"`}><caption>${caption}</caption><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`;

@@ -1,7 +1,8 @@
 import { readFileSync, writeFileSync, mkdirSync, rmSync, copyFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { pages } from './src/pages.mjs';
-import { calculators, day } from './src/ui.js';
+import { calculators, day, gbp } from './src/ui.js';
+import { nhsPay, NHS_PAY } from './src/calc.js';
 
 const cfg = JSON.parse(readFileSync('site.config.json', 'utf8'));
 cfg.baseUrl = process.env.BASE_URL || cfg.baseUrl;
@@ -41,6 +42,9 @@ const shapes = {
   car: '<path d="M4 16.5v-4l2-5.5h12l2 5.5v4zM4 12.5h16M6 16.5V19M18 16.5V19M7.5 14.5h1M15.5 14.5h1"/>',
   wallet: '<path d="M4 7.5h16v12H4zM4 7.5 16 4v3.5M20 11.5h-4.5a2 2 0 0 0 0 4H20"/>',
   tick: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.7 2.7L16 9.5"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+  lock: '<path d="M5 10.5h14v9.5H5zM8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+  book: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"/>',
   mail: '<path d="M3.5 6h17v12.5h-17zM4 6.5l8 6.5 8-6.5"/>',
 };
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${shapes[name]}</svg>`;
@@ -51,7 +55,8 @@ const pageIcon = {
 const nhs = pages.filter((p) => p.slug.startsWith('nhs-'));
 const general = pages.filter((p) => !nhs.includes(p));
 const logo = readFileSync('src/icon.svg', 'utf8').trim().replace('<svg ', '<svg aria-hidden="true" ');
-const brand = `<a class="brand" href="/">${logo}${cfg.name}</a>`;
+const wordmark = readFileSync('src/wordmark.svg', 'utf8').trim().replace('<svg ', '<svg aria-hidden="true" ');
+const brand = `<a class="brand" href="/" aria-label="${cfg.name} home">${logo}${wordmark}</a>`;
 const cards = (list, cls = '') => `<ul class="cards${cls}">${list.map((p) => `<li><a href="/${p.slug}/">${icon(pageIcon[p.slug])}<b>${p.h1}</b><span>${p.summary}</span></a></li>`).join('')}</ul>`;
 const menu = (label, list, slug) => `<details class="menu" name="menu"><summary>${label}</summary><ul>${list.map((p) => `<li><a href="/${p.slug}/"${p.slug === slug ? ' aria-current="page"' : ''}>${icon(pageIcon[p.slug])}${p.h1}</a></li>`).join('')}</ul></details>`;
 const closeMenus = `<script>addEventListener('click',e=>document.querySelectorAll('.menu[open]').forEach(m=>m.contains(e.target)||(m.open=false)));addEventListener('keydown',e=>{const m=e.key==='Escape'&&document.querySelector('.menu[open]');if(m){m.open=false;m.firstChild.focus()}})</script>`;
@@ -91,6 +96,7 @@ ${noindex || !live ? '<meta name="robots" content="noindex">' : `<link rel="cano
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2438e6">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/icon-180.png">
@@ -148,6 +154,7 @@ ${p.form}
 </form>
 <section class="slip" aria-label="Result"><p id="example">Example result. Enter your own details to change it.</p><div id="result" aria-live="polite">${result.html}</div></section>
 </div>
+<a class="peek" href="#result" hidden><span></span><b></b></a>
 <div class="page"><article class="copy">
 ${text.html}
 </article>
@@ -158,6 +165,25 @@ ${cards(p.related.map((slug) => pages.find((o) => o.slug === slug)))}
   }));
 }
 
+// Home page: an example payslip, the range for each band, and the calculator search.
+const slipPay = nhsPay({ band: '5' });
+const bandRange = (band) => {
+  const pay = NHS_PAY.england[band].map(([years]) => '£' + Math.round(nhsPay({ band, years }).takeHome / 12).toLocaleString('en-GB'));
+  return `${pay[0]} to ${pay.at(-1)}`;
+};
+const words = {
+  'redundancy-pay-calculator': 'laid off job loss notice', 'pro-rata-salary-calculator': 'part time term hours fte wage', 'statutory-sick-pay-calculator': 'ssp illness ill sickness',
+  'maternity-pay-calculator': 'smp baby pregnant pregnancy parental', 'holiday-entitlement-calculator': 'annual leave days zero hours', 'salary-sacrifice-calculator': 'tax bike cycle pension take home',
+  'pension-contribution-calculator': 'auto enrolment workplace', 'car-salary-sacrifice-calculator': 'ev electric lease company', 'employer-cost-calculator': 'staff hire national insurance ni business',
+  'nhs-pay-calculator': 'nurse salary agenda for change take home wage tax', 'nhs-band-5-pay': 'nurse salary wage', 'nhs-band-6-pay': 'nurse sister midwife salary wage', 'nhs-band-7-pay': 'ward manager salary wage',
+  'nhs-annual-leave-calculator': 'holiday days', 'nhs-redundancy-calculator': 'job loss', 'nhs-maternity-pay-calculator': 'baby pregnant smp omp',
+};
+const finder = `{const list=${JSON.stringify(pages.map((p) => [`/${p.slug}/`, p.h1, (p.h1 + ' ' + (words[p.slug] || '')).toLowerCase(), shapes[pageIcon[p.slug]]])).replace(/</g, '\\u003c')},box=document.getElementById('find'),hits=box.form.querySelector('.hits');
+const look=()=>{const q=box.value.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean),found=list.filter(p=>q.every(w=>p[2].split(/[^a-z0-9]+/).some(t=>t.startsWith(w)))).slice(0,6);hits.hidden=!q.length;hits.innerHTML=found.length?'<ul>'+found.map(p=>'<li><a href="'+p[0]+'"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">'+p[3]+'</svg>'+p[1]+'</a></li>').join('')+'</ul>':'<p>No match. Try a shorter word, such as sick or leave.</p>'};
+box.addEventListener('input',look);box.addEventListener('focus',look);
+box.form.addEventListener('submit',e=>{e.preventDefault();look();const a=hits.querySelector('a');if(a&&!hits.hidden)a.click()});
+addEventListener('click',e=>{if(!box.form.contains(e.target))hits.hidden=true});box.form.addEventListener('focusout',e=>{if(e.relatedTarget&&!box.form.contains(e.relatedTarget))hits.hidden=true});box.form.addEventListener('keydown',e=>{if(e.key==='Escape'){hits.hidden=true}})}`;
+
 write('', layout({
   slug: '', title: `UK Pay and Leave Calculators 2026/27 | ${cfg.name}`,
   description: 'Free UK calculators for redundancy, holiday, sick pay, maternity pay, salary sacrifice, pensions and NHS take-home pay. Uses official rates.',
@@ -166,27 +192,35 @@ write('', layout({
     { ...publisher, logo: `${base}/assets/icon-180.png`, ...(cfg.contactEmail ? { email: cfg.contactEmail } : {}) },
   ],
   main: `<div class="hero"><div class="wrap"><div><h1>UK pay and leave calculators</h1>
-<p class="lead">Free calculators for redundancy, holiday, part-time work, sickness, maternity leave and pensions in the UK, with separate ones for NHS staff. No sign-up, and your details stay on your device.</p>
-<p class="go"><a class="btn" href="#calculators">Choose a calculator</a><a class="btn alt" href="#nhs">I work for the NHS</a></p></div>
-<section class="rates"><h2>Rates for 2026 to 2027</h2>
-<div class="scroll" tabindex="0" role="region" aria-label="Main rates"><table><thead><tr><th scope="col">Rate</th><th scope="col">Now</th><th scope="col">From April 2027</th></tr></thead><tbody>
-<tr><th scope="row">Statutory Sick Pay, a week</th><td>£123.25</td><td>£127.55 <small>proposed</small></td></tr>
-<tr><th scope="row">Statutory Maternity Pay, a week</th><td>£194.32</td><td>£201.11 <small>proposed</small></td></tr>
-<tr><th scope="row">Minimum wage, 21 and over</th><td>£12.71</td><td>£13.21</td></tr>
-<tr><th scope="row">Weekly limit for redundancy pay</th><td>£751</td><td>Not announced yet</td></tr></tbody></table></div>
-<p>See <a href="/how-we-check/">how we check these figures</a>.</p></section></div></div>
+<p class="lead">Free calculators for redundancy, holiday, part-time work, sickness, maternity leave and pensions in the UK, with separate ones for NHS staff.</p>
+<form class="find" role="search" action="#calculators"><label for="find">What do you want to work out?</label><span class="box">${icon('search')}<input id="find" type="search" autocomplete="off" placeholder="Try sick pay, holiday or band 6"></span><div class="hits" role="status" hidden></div></form>
+<ul class="quick">${[['nhs-pay-calculator', 'NHS pay'], ['redundancy-pay-calculator', 'Redundancy'], ['holiday-entitlement-calculator', 'Holiday'], ['pro-rata-salary-calculator', 'Part-time pay']].map(([s, t]) => `<li><a href="/${s}/">${t}</a></li>`).join('')}</ul></div>
+<section class="payslip" aria-label="Example payslip"><p class="eg">Example payslip, starting pay</p><p class="who"><b>Newly qualified nurse</b><span>NHS band 5, England</span></p>
+<dl>${[['Monthly pay', slipPay.gross], ['NHS pension', slipPay.pensionPaid, 'sun'], ['Income Tax', slipPay.tax, 'pink'], ['National Insurance', slipPay.ni, 'sky']].map(([t, n, c]) => `<div><dt>${c ? `<span class="dot" style="--c:var(--${c})"></span>` : ''}${t}</dt><dd>${c ? '−' : ''}${gbp(n / 12)}</dd></div>`).join('')}</dl>
+<p class="net"><span>Take home</span><b>${gbp(slipPay.takeHome / 12)}</b></p>
+<a href="/nhs-pay-calculator/">Work out your NHS pay</a></section></div></div>
 <div class="wrap">
 <div class="group-head" id="calculators"><h2>Pay and leave</h2><p>For most jobs in the UK.</p></div>
-${cards(general, general.length % 3 === 2 ? ' six' : '')}
-<div class="group-head" id="nhs"><h2>For NHS staff</h2><p>These use NHS terms, which are often better than the legal minimum.</p></div>
+${cards(general)}
+</div>
+<div class="night" id="nhs"><div class="wrap"><div class="group-head"><h2>For NHS staff</h2><p>These use NHS terms, which are often better than the legal minimum.</p></div>
 ${cards(nhs.filter((p) => !p.slug.includes('-band-')), ' four')}
-<div class="group-head"><h2>NHS pay by band</h2><p>Every pay point, with take-home pay.</p></div>
-${cards(nhs.filter((p) => p.slug.includes('-band-')))}
-<section class="trust"><h2>Why you can check our sums</h2><div>
-<div><h3>Official sources</h3><p>Rates come from GOV.UK and the NHS staff handbook. Every calculator links to the pages it uses.</p></div>
-<div><h3>Tested before publishing</h3><p>We test every calculator, against published examples where there are any. If a test fails, the change does not go live.</p></div>
-<div><h3>Private</h3><p>The sums run in your browser. What you type is not sent to us or saved.</p></div></div></section>
-</div>`,
+<h3>Take-home pay by band, full time in England</h3>
+<ul class="bands">${nhs.filter((p) => p.slug.includes('-band-')).map((p) => { const n = p.slug.match(/band-(\w+)-/)[1]; return `<li><a href="/${p.slug}/"><strong aria-hidden="true">${n}</strong><span><b>${p.h1}</b>${bandRange(n)} a month</span></a></li>`; }).join('')}</ul></div></div>
+<div class="wrap">
+<div class="group-head"><h2>Rates for 2026 to 2027</h2><p>See <a href="/how-we-check/">how we check these figures</a>.</p></div>
+<dl class="figures">${[
+    ['Statutory Sick Pay, a week', '£123.25', '£127.55 proposed from April 2027'],
+    ['Statutory Maternity Pay, a week', '£194.32', '£201.11 proposed from April 2027'],
+    ['Minimum wage, 21 and over', '£12.71', '£13.21 from April 2027'],
+    ['Weekly limit for redundancy pay', '£751', 'April 2027 limit not announced yet'],
+  ].map(([t, now, next]) => `<div><dt>${t}</dt><dd>${now}</dd><dd>${next}</dd></div>`).join('')}</dl>
+<section class="trust"><div class="group-head"><h2>Why you can check our sums</h2></div><div>
+<div><h3>${icon('book')}Official sources</h3><p>Rates come from GOV.UK and the NHS staff handbook. Every calculator links to the pages it uses.</p></div>
+<div><h3>${icon('tick')}Tested before publishing</h3><p>We test every calculator, against published examples where there are any. If a test fails, the change does not go live.</p></div>
+<div><h3>${icon('lock')}Private</h3><p>No sign-up. The sums run in your browser, and what you type is not sent to us or saved.</p></div></div></section>
+</div>
+<script>${finder}</script>`,
 }));
 
 write('how-we-check', layout({
