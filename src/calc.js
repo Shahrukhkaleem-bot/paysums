@@ -342,3 +342,57 @@ export function carSacrifice({ salary, monthly, listPrice, type = 'electric', ra
     after: round(before - years[0].cost, 2), hourly: round(pay / 52 / hours, 2),
   };
 }
+
+// Agenda for Change basic pay a year. Each step is [full years in the band, salary].
+const steps = (two, three) => ([lo, mid, hi]) => (hi ? [[0, lo], [2, mid], [two, hi]] : [[0, lo], [three, mid]]);
+const scale = (rows) => ({
+  2: [[0, rows[2][0]], [2, rows[2][1]]], 3: steps(0, 2)(rows[3]), 4: steps(0, 3)(rows[4]), 5: steps(4, 5)(rows[5]),
+  ...Object.fromEntries(['6', '7', '8a', '8b', '8c', '8d', '9'].map((b) => [b, steps(5, 5)(rows[b])])),
+});
+export const NHS_PAY = {
+  england: scale({ 2: [25272, 25272], 3: [25760, 27476], 4: [28392, 31157], 5: [32073, 34592, 39043], 6: [39959, 42170, 48117], 7: [49387, 51932, 56515], '8a': [57528, 60417, 64750], '8b': [66582, 70896, 77368], '8c': [79504, 84346, 91609], '8d': [94356, 100140, 108814], 9: [112782, 119583, 129783] }),
+  scotland: scale({ 2: [26696, 28988], 3: [29103, 31409], 4: [31537, 34303], 5: [34544, 36911, 43039], 6: [43231, 45135, 52679], 7: [52845, 54863, 61466], '8a': [65125, 70303], '8b': [76888, 82251], '8c': [90808, 97338], '8d': [107810, 112426], 9: [127521, 133044] }),
+  wales: scale({ 2: [26300, 26300], 3: [26813, 27890], 4: [28819, 31626], 5: [32557, 35114, 39631], 6: [40559, 42805, 48841], 7: [50129, 52712, 57365], '8a': [58379, 61317, 65723], '8b': [67583, 71952, 78530], '8c': [80698, 85611, 92984], '8d': [95773, 101643, 110448], 9: [114475, 121377, 131732] }),
+  // Still the 2025 to 2026 scale: no 2026 to 2027 award had been made when this was checked.
+  ni: scale({ 2: [24465, 24465], 3: [24937, 26598], 4: [27485, 30162], 5: [31049, 33487, 37796], 6: [38682, 40823, 46580], 7: [47810, 50273, 54710], '8a': [55690, 58487, 62682], '8b': [64455, 68631, 74896], '8c': [76965, 81652, 88682], '8d': [91342, 96941, 105337], 9: [109179, 115763, 125637] }),
+};
+// [pensionable pay from, percentage of all pensionable pay]
+const TIERS = [13260, 28855, 35156, 52779, 67669];
+const tiers = (rates) => rates.map((r, i) => [i ? TIERS[i - 1] : 0, r]);
+export const NHS_PENSION = {
+  england: tiers([5.2, 6.5, 8.3, 9.8, 10.7, 12.5]),
+  wales: tiers([5.2, 6.5, 8.3, 9.8, 10.7, 12.5]),
+  ni: tiers([5.2, 6.7, 8.5, 10, 10.9, 12.7]),
+  scotland: [[0, 5.7], [13331, 6.4], [28988, 7], [34303, 8.7], [43039, 9.8], [45135, 10.5], [54863, 11.2], [59370, 11.6], [83027, 12.7]],
+};
+export const HCAS = { inner: [0.2, 5794, 8746], outer: [0.15, 4870, 6137], fringe: [0.05, 1346, 2270] };
+// Extra on top of the hourly rate: [nights and Saturdays, Sundays and public holidays]
+export const unsocialRate = (nation, band) => (nation === 'scotland' ? { 2: [44, 88], 3: [37, 74] } : { 2: [41, 83], 3: [35, 69] })[band] || [30, 60];
+const YEAR_WEEKS = 365 / 7;
+export const nhsHourly = (salary, nation = 'england') => round(salary / YEAR_WEEKS / NHS.fullTimeHours[nation], 2);
+export const nhsPensionRate = (nation, pay) => NHS_PENSION[nation].filter(([from]) => Math.floor(pay) >= from).pop()[1];
+
+export function nhsPay({ nation = 'england', band = '5', years = 0, hours, zone = 'none', nights = 0, sundays = 0, pension = true, loan = 'none' }) {
+  const fullHours = NHS.fullTimeHours[nation];
+  const share = (hours || fullHours) / fullHours;
+  const scaleSalary = NHS_PAY[nation][band].filter(([from]) => years >= from).pop()[1];
+  // Pay cannot be below the minimum wage, even where the scale is.
+  const salary = Math.max(scaleSalary, Math.ceil(RATES.minimumWage21.april2026 * YEAR_WEEKS * fullHours));
+  const basic = round(salary * share, 2);
+  const [rate, low, high] = nation === 'england' && HCAS[zone] ? HCAS[zone] : [0, 0, 0];
+  const london = round(Math.min(high, Math.max(low, salary * rate)) * share, 2);
+  const [night, sunday] = unsocialRate(nation, band);
+  const unsocial = round((salary / fullHours) * ((nights * night + sundays * sunday) / 100), 2);
+  const gross = round(basic + london + unsocial, 2);
+  const pensionRate = pension ? nhsPensionRate(nation, gross) : 0;
+  const pensionPaid = round((gross * pensionRate) / 100, 2);
+  const tax = incomeTax(gross - pensionPaid, nation === 'scotland' ? 'scotland' : 'uk');
+  const ni = employeeNi(gross);
+  const repay = loanRepayment(gross, loan);
+  return {
+    salary, basic, london, unsocial, gross, pensionRate, pensionPaid, tax, ni, repay,
+    toppedUp: salary > scaleSalary, scaleSalary,
+    hourly: nhsHourly(salary, nation),
+    takeHome: round(gross - pensionPaid - tax - ni - repay, 2),
+  };
+}

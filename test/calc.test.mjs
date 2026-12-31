@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity, incomeTax, employeeNi, employerNi, loanRepayment, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS } from '../src/calc.js';
+import { redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity, incomeTax, employeeNi, employerNi, loanRepayment, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS, nhsPay, nhsHourly, nhsPensionRate, NHS_PAY } from '../src/calc.js';
 
 // Expected values marked (gov) come from the tests in GOV.UK's own open source calculators.
 test('redundancy matches the GOV.UK test cases (gov)', () => {
@@ -234,4 +234,48 @@ test('car salary sacrifice: electric, over 75g/km, and same answer as the main c
   assert.deepEqual([p.years[0].rate, p.years[0].taxable, p.payTaxed], [28, 5600, false]); // car value above the 5,400 given up
   const q = carSacrifice({ salary: 40000, monthly: 500, listPrice: 20000, type: 'other', co2: 110 });
   assert.deepEqual([q.years[0].taxable, q.payTaxed, q.years[0].cost], [6000, true, 5520]); // only National Insurance saved
+});
+
+test('NHS hourly rates match every published pay point', () => {
+  const published = {
+    england: { 2: [12.92, 12.92], 3: [13.17, 14.05], 4: [14.52, 15.93], 5: [16.4, 17.69, 19.97], 6: [20.44, 21.57, 24.61], 7: [25.26, 26.56, 28.9], '8a': [29.42, 30.9, 33.11], '8b': [34.05, 36.26, 39.57], '8c': [40.66, 43.14, 46.85], '8d': [48.26, 51.21, 55.65], 9: [57.68, 61.16, 66.37] },
+    ni: { 2: [12.51, 12.51], 3: [12.75, 13.6], 4: [14.06, 15.43], 5: [15.88, 17.13, 19.33], 6: [19.78, 20.88, 23.82], 7: [24.45, 25.71, 27.98], '8a': [28.48, 29.91, 32.06], '8b': [32.96, 35.1, 38.3], '8c': [39.36, 41.76, 45.35], '8d': [46.71, 49.58, 53.87], 9: [55.84, 59.2, 64.25] },
+    scotland: { 2: [14.22, 15.44], 3: [15.5, 16.73], 4: [16.8, 18.27], 5: [18.4, 19.66, 22.93], 6: [23.03, 24.04, 28.06], 7: [28.15, 29.23, 32.74], '8a': [34.69, 37.45], '8b': [40.96, 43.82], '8c': [48.38, 51.85], '8d': [57.43, 59.89], 9: [67.93, 70.88] },
+  };
+  for (const [nation, bands] of Object.entries(published)) {
+    for (const [band, rates] of Object.entries(bands)) assert.deepEqual(NHS_PAY[nation][band].map(([, pay]) => nhsHourly(pay, nation)), rates, `${nation} ${band}`);
+  }
+});
+test('NHS London pay matches every published total to the pound', () => {
+  const published = {
+    inner: { 2: [31066, 31066], 3: [31554, 33270], 4: [34186, 37389], 5: [38488, 41511, 46852], 6: [47951, 50604, 56863], 7: [58133, 60678, 65261], '8a': [66274, 69163, 73496], '8b': [75328, 79642, 86114], '8c': [88250, 93092, 100355], '8d': [103102, 108886, 117560], 9: [121528, 128329, 138529] },
+    outer: { 2: [30142, 30142], 3: [30630, 32346], 4: [33262, 36027], 5: [36943, 39781, 44900], 6: [45953, 48307, 54254], 7: [55524, 58069, 62652], '8a': [63665, 66554, 70887], '8b': [72719, 77033, 83505], '8c': [85641, 90483, 97746], '8d': [100493, 106277, 114951], 9: [118919, 125720, 135920] },
+    fringe: { 2: [26618, 26618], 3: [27106, 28850], 4: [29812, 32715], 5: [33677, 36322, 40996], 6: [41957, 44279, 50387], 7: [51657, 54202, 58785], '8a': [59798, 62687, 67020], '8b': [68852, 73166, 79638], '8c': [81774, 86616, 93879], '8d': [96626, 102410, 111084], 9: [115052, 121853, 132053] },
+  };
+  for (const [zone, bands] of Object.entries(published)) {
+    for (const [band, totals] of Object.entries(bands)) {
+      NHS_PAY.england[band].forEach(([years], i) => {
+        const r = nhsPay({ band, years, zone });
+        assert.ok(Math.abs(r.basic + r.london - totals[i]) <= 1, `${zone} ${band} ${years}: ${r.basic + r.london} not ${totals[i]}`);
+      });
+    }
+  }
+});
+test('NHS take-home pay: worked by hand, pension limits, part time, nights and Scotland', () => {
+  // 32,073 x 8.3% = 2,662.06; (32,073 - 2,662.06 - 12,570) x 20% = 3,368.19; (32,073 - 12,570) x 8% = 1,560.24
+  const r = nhsPay({ band: '5' });
+  assert.deepEqual([r.pensionPaid, r.tax, r.ni, r.takeHome], [2662.06, 3368.19, 1560.24, 24482.51]);
+  assert.deepEqual([13259.99, 13260, 28854.99, 28855, 35155, 35156, 52778, 52779, 67668, 67669].map((p) => nhsPensionRate('england', p)), [5.2, 6.5, 6.5, 8.3, 8.3, 9.8, 9.8, 10.7, 10.7, 12.5]);
+  assert.deepEqual([13330, 13331, 28988, 34303, 43039, 45135, 54863, 59370, 83027].map((p) => nhsPensionRate('scotland', p)), [5.7, 6.4, 7, 8.7, 9.8, 10.5, 11.2, 11.6, 12.7]);
+  const half = nhsPay({ band: '6', years: 5, hours: 18.75, zone: 'inner' });
+  assert.deepEqual([half.basic, half.london, half.pensionRate], [24058.5, 4373, 6.5]);
+  // 7.5 night hours and 7.5 Sunday hours a week at +30% and +60%: 32,073 / 37.5 x 6.75
+  assert.equal(nhsPay({ band: '5', nights: 7.5, sundays: 7.5 }).unsocial, 5773.14);
+  const s = nhsPay({ nation: 'scotland', band: '5' });
+  assert.deepEqual([s.pensionRate, s.tax], [8.7, incomeTax(34544 - 3005.33, 'scotland')]);
+  assert.deepEqual([nhsPay({ nation: 'ni', band: '2' }).salary, nhsPay({ nation: 'ni', band: '2' }).toppedUp], [24853, true]);
+  for (const nation of ['england', 'scotland', 'wales']) assert.equal(nhsPay({ nation, band: '2' }).toppedUp, false);
+  assert.equal(nhsPay({ band: '5', loan: '2' }).repay, 241.92);
+  assert.deepEqual([0, 2, 3, 4, 5].map((years) => nhsPay({ band: '5', years }).salary), [32073, 34592, 34592, 39043, 39043]);
+  assert.deepEqual([0, 2, 3].map((years) => nhsPay({ band: '4', years }).salary), [28392, 28392, 31157]);
 });

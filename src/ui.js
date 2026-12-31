@@ -1,7 +1,7 @@
 import {
   RATES, NHS, toDate, validIso, addDays, redundancy, proRata, ssp, maternity,
   holiday, irregularHoliday, inLeaveYear, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice,
-  pensionContribution, employerCost, carSacrifice,
+  pensionContribution, employerCost, carSacrifice, nhsPay,
 } from './calc.js';
 
 export const gbp = (n) => '£' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -267,6 +267,37 @@ export const calculators = {
       ['Cost a month', gbp(r.total / 12)],
       ['Cost for each hour worked', gbp(r.hourly)],
       ['On top of salary', `${r.above}%`],
+    ], notes) };
+  },
+
+  nhsPay(v) {
+    const full = NHS.fullTimeHours[v.nation];
+    const part = v.time === 'part';
+    if (part && !(v.hours > 0 && v.hours <= full)) return fail('hours', `Enter your contracted hours, up to ${full} a week.`);
+    const hours = part ? v.hours : full;
+    if (v.extra === 'yes') {
+      if (!(v.nights >= 0)) return fail('nights', 'Enter hours a week, or 0.');
+      if (!(v.sundays >= 0)) return fail('sundays', 'Enter hours a week, or 0.');
+      if (v.nights + v.sundays > hours) return fail('nights', `These hours are more than the ${hours} you work a week. Check both numbers.`);
+    }
+    const extra = v.extra === 'yes' ? { nights: v.nights, sundays: v.sundays } : { nights: 0, sundays: 0 };
+    const r = nhsPay({ ...v, ...extra, hours, years: Number(v.years), pension: v.pension === 'yes' });
+    const each = (n) => `${gbp(n / 12)} a month`;
+    const notes = [];
+    if (v.nation === 'ni') notes.push('Northern Ireland has not had its 2026 to 2027 pay rise yet. This uses the scale from 1 April 2025, which is still being paid.');
+    if (r.toppedUp) notes.push(`The scale says ${gbp0(r.scaleSalary)}, which is below the minimum wage for people aged 21 and over. This uses the minimum wage of ${gbp(RATES.minimumWage21.april2026)} an hour.`);
+    if (v.pension === 'no') notes.push('Without the pension you also lose the money your employer pays into it, which is worth far more than what you pay.');
+    return { html: slip('Your take-home pay each month', gbp(r.takeHome / 12), [
+      ['Basic pay', `${gbp(r.basic)} a year`],
+      ...(r.london ? [['London supplement', `${gbp(r.london)} a year`]] : []),
+      ...(r.unsocial ? [['Unsocial hours pay', `${gbp(r.unsocial)} a year`]] : []),
+      ['Pay before deductions', each(r.gross)],
+      ...(r.pensionRate ? [[`NHS pension, ${r.pensionRate}%`, each(r.pensionPaid)]] : []),
+      ['Income Tax', each(r.tax)],
+      ['National Insurance', each(r.ni)],
+      ...(v.loan === 'none' ? [] : [['Student loan', each(r.repay)]]),
+      ['Take-home pay a year', gbp(r.takeHome)],
+      ['Basic hourly rate', gbp(r.hourly)],
     ], notes) };
   },
 

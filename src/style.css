@@ -55,6 +55,7 @@ h2{font-size:1.6rem;margin:3rem 0 .75rem}h3{font-size:1.15rem;margin:1.75rem 0 .
 .cards b{font-size:1.15rem;font-weight:680;line-height:1.3;letter-spacing:-.01em}
 .cards span{color:var(--soft);font-size:1rem;line-height:1.5}
 .group-head{margin:3.5rem 0 1.25rem}.group-head h2{margin:0 0 .25rem}.group-head p{margin:0;color:var(--soft)}
+@media(min-width:40rem){.cards.four{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:62rem){.cards.six{grid-template-columns:repeat(3,1fr)}.cards.six li:first-child{grid-column:span 2}.cards.six li:first-child a{background:var(--tint)}.cards.six li:first-child b{font-size:1.45rem}.cards.six li:first-child span{font-size:1.0625rem}}
 .trust{margin:4rem 0 0;padding:clamp(1.5rem,4vw,2.5rem);background:var(--tint);border-radius:var(--r)}
 .trust h2{margin:0 0 1.25rem}

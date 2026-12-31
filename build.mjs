@@ -39,13 +39,14 @@ const shapes = {
   pot: '<path d="M4 12h16l-1.6 8H5.6zM12 12V3M8.5 6.5 12 3l3.5 3.5"/>',
   people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.5c2.2.8 3.5 2.8 3.5 5.5"/>',
   car: '<path d="M4 16.5v-4l2-5.5h12l2 5.5v4zM4 12.5h16M6 16.5V19M18 16.5V19M7.5 14.5h1M15.5 14.5h1"/>',
+  wallet: '<path d="M4 7.5h16v12H4zM4 7.5 16 4v3.5M20 11.5h-4.5a2 2 0 0 0 0 4H20"/>',
   tick: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.7 2.7L16 9.5"/>',
   mail: '<path d="M3.5 6h17v12.5h-17zM4 6.5l8 6.5 8-6.5"/>',
 };
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${shapes[name]}</svg>`;
 const pageIcon = {
   'redundancy-pay-calculator': 'case', 'pro-rata-salary-calculator': 'clock', 'statutory-sick-pay-calculator': 'sick', 'maternity-pay-calculator': 'baby',
-  'holiday-entitlement-calculator': 'sun', 'salary-sacrifice-calculator': 'swap', 'pension-contribution-calculator': 'pot', 'car-salary-sacrifice-calculator': 'car', 'employer-cost-calculator': 'people', 'nhs-annual-leave-calculator': 'calendar', 'nhs-redundancy-calculator': 'case', 'nhs-maternity-pay-calculator': 'baby',
+  'holiday-entitlement-calculator': 'sun', 'salary-sacrifice-calculator': 'swap', 'pension-contribution-calculator': 'pot', 'car-salary-sacrifice-calculator': 'car', 'employer-cost-calculator': 'people', 'nhs-pay-calculator': 'wallet', 'nhs-annual-leave-calculator': 'calendar', 'nhs-redundancy-calculator': 'case', 'nhs-maternity-pay-calculator': 'baby',
 };
 const nhs = pages.filter((p) => p.slug.startsWith('nhs-'));
 const general = pages.filter((p) => !nhs.includes(p));
@@ -159,7 +160,7 @@ ${cards(p.related.map((slug) => pages.find((o) => o.slug === slug)))}
 
 write('', layout({
   slug: '', title: `UK Pay and Leave Calculators 2026/27 | ${cfg.name}`,
-  description: 'Free UK calculators for redundancy, holiday, sick pay, maternity pay, salary sacrifice, pensions and employer costs, with NHS versions. Uses official rates.',
+  description: 'Free UK calculators for redundancy, holiday, sick pay, maternity pay, salary sacrifice, pensions and NHS take-home pay. Uses official rates.',
   schema: [
     { ...site, inLanguage: 'en-GB', publisher },
     { ...publisher, logo: `${base}/assets/icon-180.png`, ...(cfg.contactEmail ? { email: cfg.contactEmail } : {}) },
@@ -178,7 +179,7 @@ write('', layout({
 <div class="group-head" id="calculators"><h2>Pay and leave</h2><p>For most jobs in the UK.</p></div>
 ${cards(general, general.length % 3 === 2 ? ' six' : '')}
 <div class="group-head" id="nhs"><h2>For NHS staff</h2><p>These use NHS terms, which are often better than the legal minimum.</p></div>
-${cards(nhs)}
+${cards(nhs, ' four')}
 <section class="trust"><h2>Why you can check our sums</h2><div>
 <div><h3>Official sources</h3><p>Rates come from GOV.UK and the NHS staff handbook. Every calculator links to the pages it uses.</p></div>
 <div><h3>Tested before publishing</h3><p>We test every calculator, against published examples where there are any. If a test fails, the change does not go live.</p></div>
@@ -193,10 +194,10 @@ write('how-we-check', layout({
   main: `${head('How we check the figures', 'Pay rules change every April. This is how we keep the calculators right.')}<div class="wrap"><article class="copy solo">
 <h2>Where the figures come from</h2><p>Rates and rules come from GOV.UK. NHS rules come from the NHS terms and conditions of service handbook, published by NHS Employers. Each calculator lists the exact pages it uses. The last full check was on ${day(cfg.checked)}.</p>
 <h2>How we test the sums</h2><p>GOV.UK publishes the code of its own calculators. We run our <a href="/redundancy-pay-calculator/">redundancy</a>, <a href="/holiday-entitlement-calculator/">holiday</a> and <a href="/maternity-pay-calculator/">maternity</a> sums against its test cases, and our <a href="/statutory-sick-pay-calculator/">sick pay</a> sums against its published daily tables. The site is not published if a test fails.</p>
-<p>The NHS calculators for <a href="/nhs-annual-leave-calculator/">annual leave</a>, <a href="/nhs-redundancy-calculator/">redundancy</a> and <a href="/nhs-maternity-pay-calculator/">maternity pay</a> are tested against the handbook’s rules and the worked example that NHS Employers publishes.</p>
+<p>The NHS calculators for <a href="/nhs-annual-leave-calculator/">annual leave</a>, <a href="/nhs-redundancy-calculator/">redundancy</a> and <a href="/nhs-maternity-pay-calculator/">maternity pay</a> are tested against the handbook’s rules and the worked example that NHS Employers publishes. The <a href="/nhs-pay-calculator/">NHS pay calculator</a> is tested against the published hourly rates and London pay tables.</p>
 <p>We did not find an official calculator to compare our <a href="/salary-sacrifice-calculator/">salary sacrifice</a>, <a href="/car-salary-sacrifice-calculator/">car</a> and <a href="/employer-cost-calculator/">employer cost</a> pages with. We test them against sums worked out from the published tax and National Insurance rates.</p>
 <h2>Proposed rates</h2><p>Some April 2027 rates are government proposals. We mark them as proposed until they are final.</p>
-<h2>What the results leave out</h2><p>The results are before tax. They show the legal minimum, not extra pay in your contract. They cannot decide a dispute. If your employer’s figure is different, ask them to show how they worked it out.</p></article></div>`,
+<h2>What the results leave out</h2><p>Most results are before tax, unless the page says take-home pay. They show the legal minimum, not extra pay in your contract. They cannot decide a dispute. If your employer’s figure is different, ask them to show how they worked it out.</p></article></div>`,
 }));
 
 write('privacy', layout({
