@@ -1,0 +1,55 @@
+:root{color-scheme:light;--ink:#17302a;--soft:#4b615a;--slip:#edf5ef;--rule:#b5cfbd;--act:#0a5744;--act2:#073f31;--warn:#9c2f1c}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);background:#fff;font:1.0625rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--act)}a:hover{color:var(--act2)}
+:focus-visible{outline:3px solid #e0a100;outline-offset:2px}
+.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:.5rem;background:#fff;padding:.5rem;z-index:2}
+header,main,footer{max-width:68rem;margin:auto;padding:0 1.25rem}
+header{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;align-items:center;padding-block:1rem;border-bottom:1px solid var(--rule)}
+.brand{font-weight:750;font-size:1.25rem;text-decoration:none;color:var(--ink);margin-right:auto}
+nav.main{display:flex;flex-wrap:wrap;gap:0 1.25rem}nav.main a{padding:.4rem 0}
+nav.main a[aria-current]{color:var(--ink);font-weight:650;text-decoration:none}
+.crumbs{font-size:.9rem;color:var(--soft);margin:1.25rem 0 0}
+h1,h2,h3{line-height:1.2;text-wrap:balance}
+h1{font-size:clamp(1.85rem,1.3rem + 2.4vw,2.75rem);letter-spacing:-.02em;margin:1.75rem 0 .75rem;max-width:22ch}
+.crumbs+h1{margin-top:.5rem}
+h2{font-size:1.5rem;margin:2.75rem 0 .75rem}h3{font-size:1.125rem;margin:1.75rem 0 .5rem}
+.lead{font-size:1.15rem;max-width:62ch;margin:0 0 1.75rem}
+.copy{max-width:68ch}
+.tool{display:grid;gap:1.5rem 2.5rem;align-items:start}
+@media(min-width:52rem){.tool{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}}
+form,.group{display:grid;gap:1.1rem}
+label,legend{font-weight:600;display:block;margin-bottom:.3rem;padding:0}
+.hint{display:block;font-weight:400;font-size:.92rem;color:var(--soft)}
+input:not([type=checkbox]),select{width:100%;min-height:2.9rem;padding:.5rem .7rem;font:inherit;color:inherit;background:#fff;border:1px solid #6d857c;border-radius:4px}
+[aria-invalid]{border:2px solid var(--warn)!important}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:end}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.days{display:flex;flex-wrap:wrap;gap:.25rem 1rem}.days label{font-weight:400;display:flex;align-items:center;gap:.4rem;min-height:2.75rem;margin:0}
+.days input{width:1.25rem;height:1.25rem;accent-color:var(--act)}
+button{font:inherit;font-weight:650;min-height:3rem;padding:.6rem 1.4rem;border:0;border-radius:4px;color:#fff;background:var(--act);cursor:pointer;justify-self:start}
+button:hover{background:var(--act2)}
+.slip{background:var(--slip);border-block:3px solid var(--ink);padding:1.25rem 1.4rem;font-variant-numeric:tabular-nums}
+#example{font-size:.9rem;color:var(--soft);margin:0 0 .75rem}
+.slip-label{margin:0;font-weight:600}.slip-total{margin:.1rem 0 1rem;font-size:clamp(2.2rem,1.6rem + 2.6vw,3.1rem);font-weight:750;line-height:1.1;letter-spacing:-.02em}
+dl{margin:0}dl div{display:flex;justify-content:space-between;gap:1rem;padding:.5rem 0;border-top:1px solid var(--rule)}
+dt{color:var(--soft)}dd{margin:0;font-weight:600;text-align:right}
+.note{margin:.9rem 0 0;font-size:.96rem}
+#error{color:var(--warn);font-weight:600;margin:0}
+[hidden]{display:none!important}
+details{margin-top:1rem}summary{cursor:pointer;font-weight:600;padding:.4rem 0}
+.scroll{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+caption{text-align:left;font-weight:600;padding-bottom:.5rem}
+th,td{padding:.5rem .7rem;text-align:left;border-bottom:1px solid var(--rule);white-space:nowrap}
+thead th{border-bottom:2px solid var(--ink)}
+.dense th,.dense td{padding:.3rem .5rem;text-align:right;font-size:.92rem}
+.dense th:first-child{position:sticky;left:0;background:#fff}
+.tools{list-style:none;padding:0;margin:0}.tools li{border-top:1px solid var(--rule);padding:1.1rem 0}
+.tools a{font-size:1.3rem;font-weight:650}.tools p{margin:.25rem 0 0;max-width:62ch}
+footer{margin-top:4rem;border-top:1px solid var(--rule);padding-block:1.5rem 3rem;font-size:.95rem;color:var(--soft)}
+footer nav{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;margin-bottom:.75rem}
+@media(max-width:52rem){nav.main{flex-wrap:nowrap;overflow-x:auto;width:100%}nav.main a{white-space:nowrap;padding:.6rem 0}}
+@media(max-width:30rem){.pair{grid-template-columns:1fr}.slip{margin-inline:-1.25rem;padding-inline:1.25rem}}
+@media print{header,footer,form,.crumbs{display:none}}

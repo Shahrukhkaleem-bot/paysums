@@ -1,0 +1,364 @@
+import { RATES, redundancy, redundancyWeeks, proRata, ssp, maternity, holiday, nhsLeave, nhsRedundancy, nhsMaternity } from './calc.js';
+import { gbp, gbp0, day } from './ui.js';
+
+const GOV = 'https://www.gov.uk/';
+const src = {
+  redundancy: [GOV + 'redundancy-your-rights/redundancy-pay', 'Redundancy pay'],
+  notice: [GOV + 'redundancy-your-rights/notice-periods', 'Redundancy notice periods'],
+  rtax: [GOV + 'redundancy-your-rights/tax-and-national-insurance', 'Tax on redundancy pay'],
+  holiday: [GOV + 'holiday-entitlement-rights/entitlement', 'Holiday entitlement'],
+  wage: [GOV + 'national-minimum-wage-rates', 'Minimum wage rates'],
+  ssp: [GOV + 'statutory-sick-pay', 'Statutory Sick Pay'],
+  sspe: [GOV + 'guidance/statutory-sick-pay-manually-calculate-your-employees-payments', 'Working out sick pay by hand'],
+  smp: [GOV + 'maternity-pay-leave', 'Maternity pay and leave'],
+  smpe: [GOV + 'guidance/statutory-maternity-pay-manually-calculate-your-employees-payments', 'Working out maternity pay by hand'],
+  rates: [GOV + 'guidance/rates-and-thresholds-for-employers-2026-to-2027', 'Rates and thresholds 2026 to 2027'],
+  next: [GOV + 'government/publications/benefit-and-pension-rates-2027-to-2028', 'Proposed rates 2027 to 2028'],
+  ni: ['https://github.com/alphagov/smart-answers/blob/main/config/smart_answers/rates/redundancy_pay_northern_ireland.yml', 'Northern Ireland weekly limits used by the GOV.UK calculator'],
+};
+Object.assign(src, {
+  holcalc: [GOV + 'holiday-entitlement-rights/calculate-leave-entitlement', 'How leave builds up'],
+  holpay: [GOV + 'holiday-entitlement-rights/holiday-pay', 'Holiday pay'],
+  bank: [GOV + 'bank-holidays', 'Bank holiday dates'],
+  ma: [GOV + 'maternity-allowance', 'Maternity Allowance'],
+  nhs: ['https://www.nhsemployers.org/publications/tchandbook', 'NHS terms and conditions of service handbook'],
+  nhsred: ['https://www.nhsemployers.org/articles/nhs-redundancy-arrangements', 'NHS Employers: redundancy arrangements'],
+  scotLeave: ['https://www.publications.scot.nhs.uk/files/pcs2025-afc-06.pdf.pdf', 'NHS Scotland annual leave policy'],
+  scotHours: ['https://www.publications.scot.nhs.uk/files/pcs-afc-2026-02.pdf', 'NHS Scotland 36-hour week'],
+  walesLeave: ['https://heiw.nhs.wales/files/key-documents/policies/human-resources-policies/heiw-annual-leave-and-bank-holiday-policy-v1-pdf/', 'NHS Wales annual leave policy (HEIW)'],
+});
+const num = (name, label, value, hint = '', extra = '') =>
+  `<div><label for="${name}">${label}${hint && `<span class="hint">${hint}</span>`}</label><input id="${name}" name="${name}" data-type="number" inputmode="decimal" autocomplete="off" value="${value}"${extra}></div>`;
+const date = (name, label, value, hint = '') =>
+  `<div><label for="${name}">${label}${hint && `<span class="hint">${hint}</span>`}</label><input id="${name}" name="${name}" type="date" value="${value}"></div>`;
+const select = (name, label, options, chosen) =>
+  `<div><label for="${name}">${label}</label><select id="${name}" name="${name}">${options.map(([v, t]) => `<option value="${v}"${v === chosen ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+const period = (chosen) => select('period', 'That pay is per', [['week', 'Week'], ['month', 'Month'], ['year', 'Year']], chosen);
+const table = (caption, head, rows, cls = '') =>
+  `<div class="scroll" tabindex="0" role="region" aria-label="${caption}"><table${cls && ` class="${cls}"`}><caption>${caption}</caption><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
+
+const exRed = redundancy({ age: 45, years: 10, pay: 600 });
+const exPro = proRata({ salary: 30000, fullHours: 37.5, hours: 22.5, days: 3 });
+const exTerm = proRata({ salary: 26000, fullHours: 37, hours: 37, weeks: 44, days: 5 });
+const exSmp = maternity({ due: '2027-06-16', start: '2027-05-31', pay: 520 });
+const month = (weekly) => gbp((weekly * 52) / 12);
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const sick = (pay, n) => ssp({ start: '2026-06-01', end: '2026-06-07', pattern: [1, 2, 3, 4, 5].slice(0, n), pay });
+
+export const pages = [
+  {
+    slug: 'redundancy-pay-calculator',
+    nav: 'Redundancy',
+    title: 'Redundancy Calculator UK 2026/27: Statutory Pay',
+    description: 'Work out your statutory redundancy pay and minimum notice for 2026/27. Uses the £751 weekly limit, with a full table by age and years of service.',
+    h1: 'Redundancy calculator',
+    summary: 'Statutory redundancy pay and minimum notice, from your age, service and weekly pay.',
+    lead: 'Find out the least your employer must pay you if you are made redundant. You need 2 full years with the same employer.',
+    calc: 'redundancy',
+    example: { age: 45, years: 10, pay: 600, period: 'week', region: 'gb', ended: '2026' },
+    form: `<div class="pair">${num('age', 'Your age when the job ends', 45)}${num('years', 'Full years in the job', 10)}</div>
+<div class="pair">${num('pay', 'Pay before tax', 600)}${period('week')}</div>
+${select('region', 'Where you work', [['gb', 'England, Scotland or Wales'], ['ni', 'Northern Ireland']], 'gb')}
+${select('ended', 'Date you are made redundant', [['2026', '6 April 2026 to 5 April 2027'], ['2025', '6 April 2025 to 5 April 2026']], '2026')}`,
+    button: 'Work out my redundancy pay',
+    body: `<h2>How redundancy pay is worked out</h2>
+<p>Each full year in the job earns you part of a week’s pay. The amount depends on how old you were in that year:</p>
+<ul><li>under 22: half a week’s pay</li><li>22 to 40: one week’s pay</li><li>41 or older: one and a half weeks’ pay</li></ul>
+<p>Three limits apply. Only your last 20 years count. Weekly pay above £751 is ignored. The most you can get is £22,530. In Northern Ireland the weekly limit is £783 and the most is £23,490.</p>
+<p>Weekly pay means your average over the 12 weeks before you got your redundancy notice. The rules are the same in England, Scotland and Wales.</p>
+<h3>Example</h3>
+<p>Sam is 45, has worked for the same employer for 10 full years, and earns £600 a week. The 4 years since turning 41 count at one and a half weeks each. The other 6 count at one week each. That is ${exRed.weeks} weeks, so Sam gets ${exRed.weeks} × £600 = <strong>${gbp0(exRed.pay)}</strong>.</p>
+<h2>How much redundancy pay will I get?</h2>
+<p>These are the legal minimums for some common cases. Use the calculator for your own figure.</p>
+${table('Statutory redundancy pay, 2026 to 2027', ['Weekly pay', 'Age 35, 5 years', 'Age 45, 10 years', 'Age 55, 20 years'], [300, 400, 500, 600, 700, 751].map((p) => [gbp0(p) + (p === 751 ? ' or more' : ''), ...[[35, 5], [45, 10], [55, 20]].map(([age, years]) => gbp0(redundancy({ age, years, pay: p }).pay))]))}
+<h2>Redundancy pay table: weeks of pay by age and service</h2>
+<p>Find your age on the left and your full years of service along the top. Multiply the number by your weekly pay, up to £751.</p>
+${table('Weeks of statutory redundancy pay', ['Age', ...range(2, 20)], range(18, 61).map((a) => [a === 61 ? '61+' : a, ...range(2, 20).map((y) => (a - y < 15 ? '–' : redundancyWeeks(a, y)))]), 'dense')}
+<h2>How much notice you should get</h2>
+<p>Redundancy pay is separate from notice. By law you should get at least:</p>
+<ul><li>1 week if you have worked there from 1 month to 2 years</li><li>1 week for each year if you have worked there from 2 to 12 years</li><li>12 weeks if you have worked there for 12 years or more</li></ul>
+<p>Your contract may give you more, but it cannot give you less. The £751 limit does not apply to normal notice pay in this calculator: it uses your full weekly pay.</p>
+<h2>Is redundancy pay taxed?</h2>
+<p>Statutory redundancy pay under £30,000 is not taxed. Other money you get when you leave, such as unpaid wages and holiday pay, is treated differently and is usually taxed. If your redundancy payment is more than £30,000, the part above £30,000 is taxed as income.</p>
+<h2>Who pays redundancy pay?</h2>
+<p>Your employer pays it. If your employer is insolvent and cannot pay, you can apply to the government’s Redundancy Payments Service instead.</p>
+<h2>When you may not get it</h2>
+<p>You can lose the right to statutory redundancy pay if your employer offers to keep you on, or if you turn down suitable other work without a good reason. Being dismissed for misconduct is not redundancy.</p>
+<p>You have 6 months from the date your job ends to make a claim.</p>
+<h2>Voluntary and enhanced redundancy</h2>
+<p>This page shows the legal minimum. Many employers offer more, especially for voluntary redundancy. The civil service and local councils have their own schemes. NHS staff can use the <a href="/nhs-redundancy-calculator/">NHS redundancy calculator</a>, because the NHS pays a month’s pay for each year. Check your contract or staff handbook, then compare the offer with the figure above.</p>`,
+    sources: ['redundancy', 'notice', 'rtax', 'ni'],
+  },
+  {
+    slug: 'pro-rata-salary-calculator',
+    nav: 'Pro rata salary',
+    title: 'Pro Rata Calculator UK: Part-Time Salary and Pay 2026/27',
+    description: 'Turn a full-time salary into part-time or term-time pay. See your yearly, monthly, weekly and hourly pay, plus your minimum holiday days.',
+    h1: 'Pro rata salary calculator',
+    summary: 'Part-time or term-time pay from a full-time salary, with holiday days.',
+    lead: 'A job advert says “£30,000 pro rata”. Enter the hours to see what you would really be paid.',
+    calc: 'proRata',
+    example: { salary: 30000, fullHours: 37.5, hours: 22.5, days: 3, weeks: 52 },
+    form: `${num('salary', 'Full-time salary a year', 30000)}
+<div class="pair">${num('fullHours', 'Full-time hours a week', 37.5)}${num('hours', 'Your hours a week', 22.5)}</div>
+<div class="pair">${num('days', 'Days you work a week', 3)}${num('weeks', 'Paid weeks a year', 52)}</div>
+<p class="hint">For term-time jobs, use the paid weeks in the contract, including paid holiday. Otherwise leave it at 52.</p>`,
+    button: 'Work out my pay',
+    body: `<h2>What does pro rata mean?</h2>
+<p>Pro rata means “in proportion”. A pro rata salary is the part of a full-time salary that matches the hours you work. If an advert says “£30,000 pro rata” and you work half the full-time hours, you are paid £15,000. The hourly rate is the same as a full-time worker’s.</p>
+<h2>How to work out a pro rata salary</h2>
+<p>Divide your hours by the full-time hours, then multiply by the full-time salary.</p>
+<p><strong>Full-time salary × your hours ÷ full-time hours</strong></p>
+<h3>Example: 3 days a week</h3>
+<p>A job pays £30,000 for 37.5 hours a week. You will work 22.5 hours. That is 60% of full time, so your salary is <strong>${gbp0(exPro.annual)}</strong> a year, or ${gbp0(exPro.monthly)} a month before tax.</p>
+<h3>Example: term time only</h3>
+<p>A school job pays £26,000 for a full year at 37 hours a week. You work full hours but are paid for 44 weeks. £26,000 × 44 ÷ 52 = <strong>${gbp0(exTerm.annual)}</strong>. Many schools spread this over 12 equal months, which gives ${gbp(exTerm.monthly)} a month.</p>
+<h3>Work out pro rata pay per month, week or hour</h3>
+<ul><li>Month: pro rata salary ÷ 12</li><li>Week: pro rata salary ÷ 52</li><li>Hour: full-time salary ÷ 52 ÷ full-time weekly hours</li></ul>
+<p>Some employers divide by 52.14 weeks rather than 52, so their figure can be slightly different.</p>
+<h2>Pro rata pay by days worked</h2>
+${table('Yearly pay before tax, based on a 5-day full-time week', ['Full-time salary', '4 days', '3 days', '2.5 days', '2 days', '1 day'], [20000, 24000, 25000, 26000, 28000, 30000, 32000, 35000, 40000, 45000, 50000].map((s) => [gbp0(s), ...[4, 3, 2.5, 2, 1].map((d) => gbp0(proRata({ salary: s, fullHours: 5, hours: d }).annual))]))}
+<h2>Pro rata holiday</h2>
+<p>People who work regular hours all year get at least 5.6 weeks of paid holiday. Multiply your days a week by 5.6. The legal minimum stops at 28 days, and employers can count bank holidays towards it.</p>
+${table('Minimum paid holiday a year', ['Days worked a week', 'Holiday days'], [1, 2, 2.5, 3, 4, 5, 6].map((d) => [d, proRata({ salary: 1, fullHours: 1, hours: 1, days: d }).holidayDays]))}
+<p>If your hours change often, or you work only part of the year, holiday builds up at 12.07% of the hours you work. The <a href="/holiday-entitlement-calculator/">holiday entitlement calculator</a> covers this, and people who start or leave part way through the year.</p>
+<h2>Check it against the minimum wage</h2>
+<p>For people aged 21 and over the minimum is ${gbp(RATES.minimumWage21.april2026)} an hour. It goes up to ${gbp(RATES.minimumWage21.april2027)} on 1 April 2027. The calculator tells you if the salary looks lower than this.</p>`,
+    sources: ['holiday', 'wage'],
+  },
+  {
+    slug: 'statutory-sick-pay-calculator',
+    nav: 'Sick pay',
+    title: 'SSP Calculator UK 2026/27: Statutory Sick Pay Rates',
+    description: 'Work out Statutory Sick Pay under the rules that began in April 2026: paid from the first day, at £123.25 a week or 80% of your pay if that is lower.',
+    h1: 'Statutory Sick Pay calculator',
+    summary: 'Sick pay for the days you missed, under the April 2026 rules.',
+    lead: 'Enter your dates and normal working days to see the sick pay you are due. It is now paid from the first full day you are off.',
+    calc: 'ssp',
+    example: { pay: 480, period: 'week', start: '2027-01-11', end: '2027-01-20', pattern: [1, 2, 3, 4, 5], daysAlreadyPaid: 0 },
+    form: `<div class="pair">${num('pay', 'Average pay before tax', 480)}${period('week')}</div>
+<div class="pair">${date('start', 'First day off sick', '2027-01-11')}${date('end', 'Last day off sick', '2027-01-20')}</div>
+<fieldset><legend>Days you normally work</legend><div class="days">${[['Mon', 1], ['Tue', 2], ['Wed', 3], ['Thu', 4], ['Fri', 5], ['Sat', 6], ['Sun', 0]].map(([t, v]) => `<label><input type="checkbox" name="pattern" value="${v}"${v >= 1 && v <= 5 ? ' checked' : ''}> ${t}</label>`).join('')}</div></fieldset>
+${num('daysAlreadyPaid', 'Sick pay days already paid', 0, 'Only count earlier sickness that ended 8 weeks or less before this one.')}`,
+    button: 'Work out my sick pay',
+    body: `<h2>How much is Statutory Sick Pay?</h2>
+<p>For 2026 to 2027, Statutory Sick Pay (SSP) is <strong>£123.25 a week</strong>, or 80% of your average weekly pay if that is lower. A full month at the flat rate is about ${month(123.25)}. The rate is the same in England, Scotland and Wales.</p>
+${table('Statutory Sick Pay per day at the full rate', ['Days you work a week', 'Pay for each day off'], [5, 4, 3, 2, 1].map((n) => [n, gbp(sick(480, n).dailyRate)]))}
+<h2>What changed in April 2026</h2>
+<ul><li>Sick pay starts on the first full working day you miss. Before, the first 3 days were unpaid.</li><li>You no longer need to earn a minimum amount to qualify.</li><li>The rate is £123.25 a week, or 80% of your average weekly pay if that is lower.</li></ul>
+<h2>How Statutory Sick Pay is worked out</h2>
+<p>Take the weekly rate and divide it by the number of days you normally work in a week. That gives a daily rate. You are paid it for each normal working day you miss.</p>
+<h3>Example</h3>
+<p>You work Monday to Friday and earn £480 a week. 80% of that is £384, so the flat rate of £123.25 is lower and applies. Your daily rate is £24.65. If you miss 3 working days you get <strong>£73.95</strong>.</p>
+<h3>Example: lower pay</h3>
+<p>You work 2 days a week and earn £120. 80% of that is £96, which is lower than £123.25. Your daily rate is £48.</p>
+${table('Sick pay for one full week off, 2026 to 2027', ['Weekly pay', 'Weekly rate', 'Daily rate, 5-day week', 'Daily rate, 3-day week'], [80, 100, 120, 140, 154, 200, 480].map((p) => [gbp0(p), gbp(sick(p, 5).weeklyRate), gbp(sick(p, 5).dailyRate), gbp(sick(p, 3).dailyRate)]))}
+<p>Once you earn about £154.07 a week or more, you get the full flat rate.</p>
+<h2>How long it lasts</h2>
+<p>You can get Statutory Sick Pay for up to 28 weeks. Two periods of sickness that are 8 weeks or less apart are linked and count towards the same 28 weeks.</p>
+<h2>Who pays it, and is it taxed?</h2>
+<p>Your employer pays Statutory Sick Pay with your normal wages. Employers cannot normally claim it back from the government. Tax and National Insurance are taken off in the usual way, but you may owe nothing if your total pay is low.</p>
+<h2>Can you get it if you are self-employed?</h2>
+<p>No. Statutory Sick Pay is only for employees, including some agency workers. If you are self-employed, you may be able to claim Universal Credit or Employment and Support Allowance.</p>
+<h2>How to claim, and what your employer can ask for</h2>
+<p>There is no claim to send to the government. Tell your employer you are ill. If they want it in writing, you can use form SC2.</p>
+<p>You need a fit note only if you are off for more than 7 days in a row, counting weekends. Tell your employer by their deadline, or within 7 days if they have not set one. You can lose pay for days you report late.</p>
+<h2>What happens in April 2027</h2>
+<p>The government has proposed a flat rate of £127.55 a week for 2027 to 2028. The calculator uses it for sick days from 6 April 2027. We will update this page when the final rate is confirmed.</p>
+<h2>Who cannot get it</h2>
+<p>You cannot get Statutory Sick Pay while you get Statutory Maternity Pay, or once you have used the full 28 weeks. Your company may have its own sick pay scheme that pays more, so check your contract.</p>`,
+    sources: ['ssp', 'sspe', 'rates', 'next'],
+  },
+  {
+    slug: 'maternity-pay-calculator',
+    nav: 'Maternity pay',
+    title: 'Maternity Pay Calculator UK 2026/27: SMP Week by Week',
+    description: 'Work out Statutory Maternity Pay for all 39 weeks, plus your key leave dates. Includes the £194.32 rate and the £201.11 proposed for April 2027.',
+    h1: 'Maternity pay calculator',
+    summary: 'Statutory Maternity Pay for all 39 weeks, with your key leave dates.',
+    lead: 'Enter your due date, leave date and pay to see your maternity pay week by week. It includes the rate proposed for April 2027.',
+    calc: 'maternity',
+    example: { due: '2027-06-16', start: '2027-05-31', pay: 520, period: 'week' },
+    form: `<div class="pair">${date('due', 'Baby’s due date', '2027-06-16')}${date('start', 'First day of leave', '2027-05-31')}</div>
+<div class="pair">${num('pay', 'Average pay before tax', 520)}${period('week')}</div>
+<p class="hint">Use your average over the 8 weeks up to your last payday before the end of the 15th week before the baby is due.</p>`,
+    button: 'Work out my maternity pay',
+    body: `<h2>How much Statutory Maternity Pay is</h2>
+<p>It is paid for up to 39 weeks:</p>
+<ul><li>first 6 weeks: 90% of your average weekly pay before tax</li><li>next 33 weeks: £194.32 a week, or 90% of your average weekly pay if that is lower</li></ul>
+<p>Do you work in the NHS? Use the <a href="/nhs-maternity-pay-calculator/">NHS maternity pay calculator</a>, because the NHS scheme pays more.</p>
+<h3>Example</h3>
+<p>Your average pay is £520 a week and your leave starts on ${day('2027-05-31')}. You get ${gbp0(exSmp.weeks[0].amount)} a week for 6 weeks. You then get £201.11 a week for 33 weeks, if the proposed April 2027 rate is confirmed. The total is <strong>${gbp0(exSmp.total)}</strong> before tax.</p>
+<h2>How much is maternity pay per month?</h2>
+<p>After the first 6 weeks, £194.32 a week works out at about ${month(194.32)} a month before tax. Your payslip can vary, because months have different numbers of weeks.</p>
+<h2>Who pays maternity pay, and is it taxed?</h2>
+<p>Your employer pays Statutory Maternity Pay in the same way as your wages. It can usually claim most of the cost back from the government. Tax and National Insurance are taken off as normal.</p>
+<h2>Maternity pay if you are self-employed</h2>
+<p>Statutory Maternity Pay is only for employees. If you are self-employed you may get Maternity Allowance for up to 39 weeks. It is between £27 and £194.32 a week, depending on your National Insurance record.</p>
+<h2>Maternity pay from April 2027</h2>
+<p>These 2027 to 2028 figures are proposals published by the government. They are not final yet.</p>
+${table('Statutory Maternity Pay rates', ['', '2026 to 2027', '2027 to 2028 (proposed)'], [['Weekly rate after 6 weeks', '£194.32', '£201.11'], ['Average weekly pay needed', '£129', '£133']])}
+<p>If your leave crosses April, you get the new rate for the weeks after the change. You do not need to have started leave after that date.</p>
+<h2>Who can get it</h2>
+<p>You must have worked for your employer for at least 26 weeks up to and into the 15th week before the baby is due. Your average pay must also reach the weekly minimum. The calculator shows the latest date you could have started the job.</p>
+<p>If you do not qualify, your employer must give you form SMP1. You may be able to claim Maternity Allowance instead.</p>
+<h2>Maternity leave dates</h2>
+<ul><li>You can take up to 52 weeks of leave, whatever you earn and however long you have worked there.</li><li>The earliest you can normally start is 11 weeks before the week your baby is due.</li><li>You must take at least 2 weeks after the birth, or 4 weeks if you work in a factory.</li><li>Leave starts the day after the birth if your baby comes early.</li></ul>
+<h2>Total maternity pay by weekly wage</h2>
+${table('Total for 39 weeks at the 2026 to 2027 rate, before tax', ['Average weekly pay', 'First 6 weeks', 'Next 33 weeks', 'Total'], [150, 200, 250, 300, 400, 500, 600, 700, 800, 1000].map((p) => { const r = maternity({ due: '2026-07-15', start: '2026-06-29', pay: p, rates: [{ from: '2026-04-05', rate: 194.32 }] }); return [gbp0(p), gbp(r.first6), gbp(r.last33), gbp(r.total)]; }))}
+<p>Some employers pay more than this under their own scheme. Check your contract.</p>`,
+    sources: ['smp', 'smpe', 'ma', 'rates', 'next'],
+  },
+  {
+    slug: 'holiday-entitlement-calculator',
+    nav: 'Holiday',
+    title: 'Holiday Entitlement Calculator UK: Days, Hours and Pay',
+    description: 'Work out your legal holiday in days and hours. Covers part-time work, starting or leaving mid-year, and 12.07% holiday for irregular or zero hours.',
+    h1: 'Holiday entitlement calculator',
+    summary: 'Legal minimum holiday for full-time, part-time and zero-hours work.',
+    lead: 'See the least paid holiday the law gives you. It works for a full year, part of a year, or hours that change.',
+    calc: 'holiday',
+    example: { type: 'regular', days: 3, hours: 22.5, year: 'full', yearStart: '2026-04-01', date: '2026-09-01', worked: 60, earned: 0 },
+    form: `${select('type', 'Your working hours', [['regular', 'The same most weeks, all year'], ['irregular', 'They change, or I work part of the year']], 'regular')}
+<div class="group" data-when="type:regular"><div class="pair">${num('days', 'Days you work a week', 3)}${num('hours', 'Hours you work a week', 22.5)}</div>
+${select('year', 'This leave year', [['full', 'I work all of it'], ['start', 'I started part way through'], ['leave', 'I am leaving part way through']], 'full')}
+<div class="pair" data-when="year:start,leave" hidden>${date('yearStart', 'Leave year starts', '2026-04-01')}${date('date', 'Date you start or leave', '2026-09-01')}</div></div>
+<div class="group" data-when="type:irregular" hidden>${num('worked', 'Hours worked in the pay period', 60)}
+${num('earned', 'Pay before tax for those hours', 0, 'Optional. Shows rolled-up holiday pay at 12.07%.')}</div>`,
+    button: 'Work out my holiday',
+    body: `<h2>How much holiday are you entitled to?</h2>
+<p>Almost all workers in the UK get at least 5.6 weeks of paid holiday a year. If you work 5 days a week, that is <strong>28 days</strong>. This is the most the law requires, even if you work 6 or 7 days.</p>
+<p>Multiply the days you work each week by 5.6:</p>
+${table('Minimum holiday by days worked', ['Days a week', 'Days of holiday', 'Hours, at 7.5 hours a day'], [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6].map((d) => { const r = holiday({ days: d, hours: d * 7.5 }); return [d, r.days, r.hours]; }))}
+<h2>Part-time holiday entitlement</h2>
+<p>Part-time workers get the same 5.6 weeks, which comes to fewer days. If you work 3 days a week, you get 3 × 5.6 = 16.8 days. An employer can round this up but not down.</p>
+<p>If your working days are different lengths, count your holiday in hours. For example, 22.5 hours a week × 5.6 = 126 hours a year. To see your part-time pay as well, use the <a href="/pro-rata-salary-calculator/">pro rata salary calculator</a>.</p>
+<h2>Do bank holidays count?</h2>
+<p>They can. Your employer may include bank holidays in your 28 days, and does not have to give you those days off. Your contract should say which method it uses. “28 days including bank holidays” meets the legal minimum. “28 days plus bank holidays” is better than the minimum.</p>
+<h2>If you start a job part way through the year</h2>
+<p>In your first year, holiday builds up by one twelfth each month. The total is rounded up to the next half day. For example, you work 5 days a week, the leave year starts on 1 April, and you join on 1 September. That leaves 7 months, so you get 28 × 7 ÷ 12, rounded up to <strong>${holiday({ days: 5, hours: 37.5, year: 'start', yearStart: '2026-04-01', date: '2026-09-01' }).days} days</strong>.</p>
+<h2>Holiday entitlement when leaving a job</h2>
+<p>Your holiday depends on how much of the leave year you worked. For example, you work 5 days a week, the leave year starts on 1 April, and your last day is 30 September. You get <strong>${holiday({ days: 5, hours: 37.5, year: 'leave', yearStart: '2026-04-01', date: '2026-09-30' }).days} days</strong> for that time. Your employer must pay you for any of them you have not taken.</p>
+<h2>Zero hours, casual and term-time work: the 12.07% rule</h2>
+<p>If your hours change, or you work only part of the year, you earn holiday at 12.07% of the hours you work. The result is rounded to the nearest hour. If you work 60 hours, you earn 7 hours of holiday.</p>
+<p>The figure comes from 5.6 weeks of holiday ÷ 46.4 working weeks, which is 12.07%.</p>
+<h3>Rolled-up holiday pay</h3>
+<p>For irregular-hours and part-year workers, an employer can add 12.07% to each payslip instead of paying you when you take time off. On £500 of pay, that adds £60.35. Employers cannot do this for people with regular hours.</p>
+<h2>What a week of holiday should pay</h2>
+<p>If your hours and pay are fixed, a week off pays the same as a normal week. If they vary, your employer uses your average pay over the last 52 weeks in which you were paid.</p>
+<h2>Carrying holiday over</h2>
+<p>If you get 28 days, you can carry over up to 8 of them if your contract allows it. You can carry over more if you could not take your holiday because of sickness or family leave.</p>
+<p>Work for the NHS? You get more than the legal minimum. Use the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a>.</p>`,
+    sources: ['holiday', 'holcalc', 'holpay'],
+  },
+  {
+    slug: 'nhs-annual-leave-calculator',
+    nav: 'NHS leave',
+    title: 'NHS Annual Leave Calculator 2026/27: Hours and Days',
+    description: 'Work out NHS annual leave and bank holidays in hours, for full-time and part-time Agenda for Change staff. Covers 5 and 10 years of service.',
+    h1: 'NHS annual leave calculator',
+    summary: 'Agenda for Change leave and bank holidays in hours, full-time or part-time.',
+    lead: 'Turn your Agenda for Change leave into hours and shifts. For staff in England, Scotland, Wales and Northern Ireland.',
+    calc: 'nhsLeave',
+    example: { nation: 'england', service: '5', hours: 30, publicDays: 8, months: 12, shift: 7.5 },
+    form: `<div class="pair">${select('nation', 'Where you work', [['england', 'England'], ['scotland', 'Scotland'], ['wales', 'Wales'], ['ni', 'Northern Ireland']], 'england')}${select('service', 'NHS service', [['0', 'Under 5 years'], ['5', '5 to 9 years'], ['10', '10 years or more']], '5')}</div>
+<div class="pair">${num('hours', 'Contracted hours a week', 30)}${num('shift', 'Paid hours in your usual shift', 7.5)}</div>
+<div class="pair">${num('publicDays', 'Bank holidays', 8)}${num('months', 'Months worked this leave year', 12)}</div>
+<p class="hint">Most years have 8 bank holidays, or 10 in Northern Ireland. If you work part of the year, count only the ones in that time.</p>`,
+    button: 'Work out my leave',
+    body: `<h2>NHS annual leave entitlement</h2>
+<p>Agenda for Change leave goes up after 5 years and again after 10 years of NHS service. These are the full-time figures:</p>
+${table('Annual leave a year, plus bank holidays', ['NHS service', 'England', 'Scotland', 'Wales', 'Northern Ireland'], [['Under 5 years', '27 days + 8', '27 days + 8', '28 days + 8', '27 days + 10'], ['After 5 years', '29 days + 8', '29 days + 8', '30 days + 8', '29 days + 10'], ['After 10 years', '33 days + 8', '33 days + 8', '34 days + 8', '33 days + 10']])}
+<p>Service with different NHS employers counts, even if you had a break and came back. Doctors, dentists and very senior managers have different contracts, so this page is not for them.</p>
+<h2>NHS annual leave in hours</h2>
+<p>If your shifts are not 7.5 hours, your leave should be worked out in hours. This keeps it fair for people on long shifts.</p>
+<p><strong>Leave days × your weekly hours ÷ 5 = leave in hours</strong></p>
+<p>For example, you work 30 hours a week and have 5 years of service in England. 29 × 30 ÷ 5 = <strong>174 hours</strong> of annual leave. Bank holidays add 8 × 30 ÷ 5 = 48 hours. The total is 222 hours.</p>
+${table('Annual leave in hours by contract, England', ['Hours a week', 'Under 5 years', '5 to 9 years', '10 years or more', '8 bank holidays'], [37.5, 34.5, 30, 28, 25, 22.5, 20, 18.75, 15, 11.5, 7.5].map((h) => { const r = [0, 5, 10].map((service) => nhsLeave({ service, hours: h })); return [h, ...r.map((x) => x.leave), r[0].bank]; }))}
+<h2>Part-time staff and bank holidays</h2>
+<p>Part-time staff get a share of bank holidays, whichever days they work. It is added to your annual leave as one total. If you would normally work on a bank holiday and want it off, you use hours from that total. The handbook says the share is rounded up to the nearest half day.</p>
+<h2>Bank holidays in 2026/27 and 2027/28</h2>
+<p>Most NHS leave years run from 1 April to 31 March, and Easter moves. In England and Wales there are 10 bank holidays between 1 April 2026 and 31 March 2027, because two Easters fall in that year. There are only 6 in the next leave year. The handbook figure is 8. Ask your employer how it handles this, then change the number in the calculator if needed.</p>
+<h2>NHS Scotland and the 36-hour week</h2>
+<p>Full-time hours in NHS Scotland went down to 36 a week on 1 April 2026. Leave is still 27, 29 or 33 days, but a full-time day is now 7.2 hours. Leave in hours is therefore slightly lower than it is for 37.5 hours.</p>
+<h2>When you reach 5 or 10 years</h2>
+<p>Your higher leave starts from the date you reach the service point. If that is part way through the year, work out each part separately. Enter the months before the change, then the months after it, and add the two results.</p>
+<h2>Starting or leaving mid-year</h2>
+<p>Enter the number of months you will work in this leave year. Some employers count days instead of months, so their figure can be slightly different.</p>
+<p>For the legal minimum outside the NHS, use the <a href="/holiday-entitlement-calculator/">holiday entitlement calculator</a>.</p>`,
+    sources: ['nhs', 'scotLeave', 'scotHours', 'walesLeave', 'bank'],
+  },
+  {
+    slug: 'nhs-redundancy-calculator',
+    nav: 'NHS redundancy',
+    title: 'NHS Redundancy Calculator 2026/27: Pay and Tax',
+    description: 'Work out NHS redundancy pay under Section 16: one month’s pay for each year of service, up to 24 years, with the £80,000 cap and the taxable part.',
+    h1: 'NHS redundancy calculator',
+    summary: 'Section 16 redundancy pay for Agenda for Change staff, with the taxable part.',
+    lead: 'NHS staff usually get a month’s pay for each full year of service. See your payment and how much of it is tax free.',
+    calc: 'nhsRedundancy',
+    example: { nation: 'england', salary: 39043, hours: 37.5, years: 12 },
+    form: `${select('nation', 'Where you work', [['england', 'England'], ['scotland', 'Scotland'], ['wales', 'Wales'], ['ni', 'Northern Ireland']], 'england')}
+${num('salary', 'Full-time salary a year', 39043, 'Use the full-time figure for your job, even if you work part time. Include regular unsocial hours pay.')}
+<div class="pair">${num('hours', 'Contracted hours a week', 37.5)}${num('years', 'Full years of NHS service', 12)}</div>`,
+    button: 'Work out my NHS redundancy pay',
+    body: `<h2>How NHS redundancy pay is calculated</h2>
+<p>The rules are in Section 16 of the NHS terms and conditions handbook:</p>
+<ul><li>You get one month’s pay for each full year of NHS service.</li><li>You need at least 2 years of continuous service.</li><li>No more than 24 years count.</li><li>Part years do not count.</li></ul>
+<h3>Example</h3>
+<p>You are full time in England on £39,043 and have 12 full years of service. One month’s pay is ${gbp(39043 / 12)}. Multiply it by 12 and you get <strong>${gbp(nhsRedundancy({ salary: 39043, hours: 37.5, years: 12 }).pay)}</strong>.</p>
+<h2>The £80,000 cap and £23,000 minimum in England</h2>
+<p>In England, full-time pay above £80,000 is counted as £80,000. Full-time pay below £23,000 is counted as £23,000. The most anyone can get is £160,000. Both limits are reduced in line with your hours if you work part time. The handbook sections for Scotland, Wales and Northern Ireland do not have these limits.</p>
+<h2>NHS redundancy pay by band</h2>
+${table('Full-time staff at the top of the band, England 2026 to 2027, before tax', ['Band', 'Salary', '5 years', '10 years', '20 years'], [['Band 2', 25272], ['Band 3', 27476], ['Band 4', 31157], ['Band 5', 39043], ['Band 6', 48117], ['Band 7', 56515], ['Band 8a', 64750], ['Band 8b', 77368], ['Band 8c', 91609]].map(([b, salary]) => [b, gbp0(salary), ...[5, 10, 20].map((years) => gbp0(Math.round(nhsRedundancy({ salary, hours: 37.5, years }).pay)))]))}
+<p>These use basic pay only, and are rounded to the nearest pound.</p>
+<h2>Is NHS redundancy pay tax free?</h2>
+<p>The first £30,000 is tax free. Anything above that is taxed as income in the year you get it. Pay for notice you did not work and for unused leave is separate, and is taxed.</p>
+<h2>What counts as a month’s pay</h2>
+<p>A month’s pay is the better of two figures: your yearly salary ÷ 12, or 4.35 × a week’s pay. This calculator uses salary ÷ 12, as NHS Employers does in its own example. Your employer should check both. Regular unsocial hours pay is included. Overtime is normally left out unless your contract guarantees it.</p>
+<h2>Which NHS service counts</h2>
+<ul><li>To qualify, you need 2 years without a break of a week or more. Different NHS employers can count.</li><li>Once you qualify, earlier NHS service also counts if the break was 12 months or less.</li><li>Service already used for a past redundancy payment does not count again.</li><li>Service in a GP practice does not count automatically, but your employer can choose to include it.</li></ul>
+<h2>When you would not get it</h2>
+<p>You can lose the payment if you take suitable NHS work that starts within 4 weeks of your job ending, or turn down suitable NHS work without a good reason. You can also lose it if you leave before your notice ends without agreement.</p>
+<h2>Voluntary redundancy and MARS</h2>
+<p>A mutually agreed resignation scheme (MARS) is not redundancy. Each scheme sets its own payment, so this calculator does not cover it. Local voluntary redundancy schemes can also have their own terms, so check your offer.</p>
+<h2>Taking your pension early</h2>
+<p>If you have reached the minimum pension age and have 2 years of membership, you may be able to use your redundancy payment towards taking your NHS pension early. Ask your employer for a written estimate before you decide.</p>
+<p>Not in the NHS? Use the <a href="/redundancy-pay-calculator/">redundancy calculator</a> for the legal minimum.</p>`,
+    sources: ['nhs', 'nhsred', 'rtax'],
+  },
+  {
+    slug: 'nhs-maternity-pay-calculator',
+    nav: 'NHS maternity',
+    title: 'NHS Maternity Pay Calculator 2026/27: Full and Half Pay',
+    description: 'See NHS maternity pay week by week: 8 weeks full pay, 18 weeks half pay plus SMP, then 13 weeks SMP. Also shows it spread over 12 months.',
+    h1: 'NHS maternity pay calculator',
+    summary: 'Full pay, half pay and statutory pay for Agenda for Change staff, week by week.',
+    lead: 'Enter your due date, leave date and pay to see your NHS maternity pay for every week. For staff in England, Wales and Northern Ireland.',
+    calc: 'nhsMaternity',
+    example: { due: '2027-06-16', start: '2027-05-31', pay: 39043, period: 'year' },
+    form: `<div class="pair">${date('due', 'Baby’s due date', '2027-06-16')}${date('start', 'First day of leave', '2027-05-31')}</div>
+<div class="pair">${num('pay', 'Average pay before tax', 39043)}${period('year')}</div>
+<p class="hint">Enter what you are actually paid, including regular unsocial hours pay. If you work part time, use your part-time pay.</p>`,
+    button: 'Work out my NHS maternity pay',
+    body: `<h2>How much maternity pay the NHS gives</h2>
+<p>If you qualify for the NHS scheme and plan to return to work, you get:</p>
+${table('NHS maternity pay by week', ['Weeks', 'What you are paid'], [['1 to 8', 'Full pay, with statutory pay included in it'], ['9 to 26', 'Half pay plus Statutory Maternity Pay, up to full pay'], ['27 to 39', 'Statutory Maternity Pay only'], ['40 to 52', 'Unpaid']])}
+<p>Statutory Maternity Pay is £194.32 a week for 2026 to 2027. The government has proposed £201.11 from April 2027.</p>
+<h2>NHS maternity pay by band</h2>
+${table('Full-time staff at the top of the band, England, at 2026 to 2027 rates, before tax', ['Band', 'Week 1 to 8', 'Week 9 to 26', 'Week 27 to 39', 'Total'], [['Band 2', 25272], ['Band 3', 27476], ['Band 4', 31157], ['Band 5', 39043], ['Band 6', 48117], ['Band 7', 56515], ['Band 8a', 64750]].map(([b, pay]) => { const r = nhsMaternity({ due: '2026-07-15', start: '2026-06-29', pay, period: 'year', rates: [{ from: '2026-04-05', rate: 194.32 }] }); return [b, gbp(r.weeks[7].amount), gbp(r.weeks[10].amount), gbp(r.weeks[30].amount), gbp0(Math.round(r.total))]; }))}
+<p>The weekly figures use yearly basic pay ÷ 52.</p>
+<h2>Who can get NHS maternity pay</h2>
+<ul><li>You have 12 months of continuous NHS service by the 11th week before the week your baby is due. Different NHS employers can count.</li><li>You tell your employer in writing before the end of the 15th week before the baby is due.</li><li>You plan to return to the NHS for at least 3 months.</li><li>You give your employer your MATB1 form.</li></ul>
+<p>If you do not go back to the NHS, you may have to repay the NHS part. You keep your statutory pay. If you do not qualify for the NHS scheme, use the <a href="/maternity-pay-calculator/">maternity pay calculator</a>.</p>
+<h2>Spreading NHS maternity pay over 12 months</h2>
+<p>You can ask your employer to pay the money in equal amounts across your leave. The total does not change. The calculator shows a rough monthly figure by dividing the total by 12. Your employer’s payroll team can give you the exact amount, or set up a different pattern such as 9 months.</p>
+<h2>Pay rises and unsocial hours</h2>
+<p>Your full pay is based on your average earnings, worked out in the same way as for Statutory Maternity Pay. If you get a pay award or move to a higher pay point before or during paid leave, your maternity pay should be worked out again.</p>
+<h2>NHS Scotland</h2>
+<p>NHS Scotland has its own policy. Use its <a href="https://workforce.nhs.scot/calculators/maternity-leave-calculator/">official maternity leave calculator</a>.</p>
+<h2>Annual leave while you are away</h2>
+<p>You keep building up annual leave during maternity leave. To see how much, use the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a>.</p>`,
+    sources: ['nhs', 'smp', 'rates', 'next'],
+  },
+].map((p) => ({ ...p, sources: p.sources.map((k) => src[k]) }));

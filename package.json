@@ -1,0 +1,10 @@
+{
+  "name": "uk-pay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "build": "node --test && node build.mjs",
+    "serve": "node serve.mjs"
+  }
+}

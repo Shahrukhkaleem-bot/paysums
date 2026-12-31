@@ -1,0 +1,25 @@
+# UK pay calculators (site 1 of 3)
+
+`npm run build` runs every test, then writes the site to `dist/`. `npm run serve` shows it at http://localhost:4173.
+
+## Before launch
+The domain is chosen: `https://paysums.co.uk` is set as `baseUrl`, so builds are ready for Google. For a private preview build, empty `baseUrl` and every page becomes `noindex`.
+1. Buy the domain.
+2. Add `contactEmail` in `site.config.json`, a public address for the site, not a personal one.
+3. Build and upload `dist/`. Send `www` and `http` to `https://paysums.co.uk`.
+4. Add the site to Google Search Console and Bing Webmaster Tools, and submit `/sitemap.xml`.
+5. Before turning on AdSense, update the privacy page and add a consent tool for UK visitors.
+
+## Updating the live site
+Push to `main`. GitHub Actions runs the tests, builds, and uploads `dist/` to the `paysums.co.uk` folder on the Namecheap hosting. If a test fails, the live site does not change.
+It needs two repository secrets, `FTP_USERNAME` and `FTP_PASSWORD`, for an FTP account limited to that folder. It never deletes files on the server, so remove a dropped page there by hand.
+By hand instead: `npm run build`, `python pack.py`, then upload and extract `paysums-upload.zip` in File Manager.
+
+## Every April
+Update `RATES` in `src/calc.js`, the figures written in `src/pages.mjs` and `src/ui.js`, and `checked` in `site.config.json`. Remove "proposed" once rates are final.
+- Redundancy weekly limit from 6 April 2027: not found yet. Add it to the form and `RATES` when GOV.UK publishes it.
+- NHS pay bands (tables on the two NHS pay pages), `NHS` in `src/calc.js`, and the bank holiday paragraph on the NHS leave page.
+- Sick pay £127.55 and maternity pay £201.11 are proposals: https://www.gov.uk/government/publications/benefit-and-pension-rates-2027-to-2028
+
+## Next pages, in order
+Notice period, salary sacrifice, pension contribution, employer cost.

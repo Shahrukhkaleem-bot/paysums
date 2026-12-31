@@ -1,0 +1,280 @@
+import {
+  RATES, NHS, toDate, validIso, addDays, redundancy, proRata, ssp, maternity,
+  holiday, irregularHoliday, inLeaveYear, nhsLeave, nhsRedundancy, nhsMaternity,
+} from './calc.js';
+
+export const gbp = (n) => '£' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const gbp0 = (n) => '£' + n.toLocaleString('en-GB', { maximumFractionDigits: 2 }).replace(/(\.\d)$/, '$10');
+export const day = (iso) => toDate(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+function slip(label, total, rows, notes = []) {
+  return `<p class="slip-label">${label}</p><p class="slip-total">${total}</p>` +
+    `<dl>${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>` +
+    notes.map((n) => `<p class="note">${n}</p>`).join('');
+}
+const fail = (field, message) => ({ field, message });
+const weekTable = (weeks) => `<details><summary>See all 39 weeks</summary><table><thead><tr><th scope="col">Week</th><th scope="col">Starts</th><th scope="col">Pay</th></tr></thead><tbody>${
+  weeks.map((w, i) => `<tr><td>${i + 1}</td><td>${day(w.from)}</td><td>${gbp(w.amount)}</td></tr>`).join('')
+}</tbody></table></details>`;
+const maternityInput = (v) => {
+  if (!validIso(v.due)) return fail('due', 'Enter the due date on your MATB1 certificate.');
+  if (v.due < '2026-07-01' || v.due > '2028-06-30') return fail('due', 'Enter a due date from July 2026 to June 2028.');
+  if (!validIso(v.start)) return fail('start', 'Enter the date your leave starts.');
+  if (!(v.pay > 0)) return fail('pay', 'Enter average pay before tax, for example 520.');
+  const r = maternity(v);
+  if (r.tooEarly) return fail('start', `Leave can normally start from ${day(r.earliestLeave)} for this due date.`);
+  if (r.tooLate) return fail('start', 'Leave starts by the day after the birth. Check this date.');
+  return null;
+};
+const hrs = (n) => plural(n, 'hour');
+
+export const calculators = {
+  redundancy(v) {
+    if (!(v.age >= 16 && v.age <= 100 && Number.isInteger(v.age))) return fail('age', 'Enter an age from 16 to 100, in whole years.');
+    if (!(v.years >= 0 && Number.isInteger(v.years))) return fail('years', 'Enter complete years of service, for example 6.');
+    if (v.age - v.years < 15) return fail('years', 'Years of service is too high for this age. Check both numbers.');
+    if (!(v.pay > 0)) return fail('pay', 'Enter your pay before tax, for example 600.');
+    const cap = RATES.redundancyCap[v.region][v.ended];
+    const r = redundancy({ ...v, cap });
+    const notice = [
+      ['Legal minimum notice', plural(r.noticeWeeks, 'week')],
+      ['Pay for that notice, before tax', gbp(r.noticePay)],
+    ];
+    if (!r.eligible) {
+      return { html: slip('Statutory redundancy pay', gbp(0), notice, [
+        'Statutory redundancy pay normally needs 2 full years with the same employer. Your contract may still give you something, so check it.',
+      ]) };
+    }
+    const notes = [];
+    if (r.capped) notes.push(`Your weekly pay is ${gbp(r.weekly)}, but the law only counts ${gbp(cap)} of it.`);
+    if (v.years > 20) notes.push('Only your most recent 20 years of service count.');
+    notes.push(r.pay <= 30000 ? 'Statutory redundancy pay under £30,000 is not taxed. Notice pay and holiday pay are.' : '');
+    return { html: slip('Statutory redundancy pay', gbp(r.pay), [
+      ['Years counted', r.countedYears],
+      ['Weeks of pay due', r.weeks],
+      ['Weekly pay used', gbp(r.used)],
+      ...notice,
+    ], notes.filter(Boolean)) };
+  },
+
+  proRata(v) {
+    if (!(v.salary > 0)) return fail('salary', 'Enter the full-time yearly salary, for example 30000.');
+    if (!(v.fullHours > 0 && v.fullHours <= 80)) return fail('fullHours', 'Enter full-time weekly hours from 1 to 80.');
+    if (!(v.hours > 0 && v.hours <= 80)) return fail('hours', 'Enter your weekly hours from 1 to 80.');
+    if (!(v.weeks > 0 && v.weeks <= 52)) return fail('weeks', 'Enter paid weeks from 1 to 52. Use 52 if you work all year.');
+    if (!(v.days > 0 && v.days <= 7)) return fail('days', 'Enter the days you work each week, from 0.5 to 7.');
+    const r = proRata(v);
+    const notes = [];
+    if (r.hourly < RATES.minimumWage21.april2026) {
+      notes.push(`This works out at ${gbp(r.hourly)} an hour. The minimum wage for people aged 21 and over is ${gbp(RATES.minimumWage21.april2026)}.`);
+    } else if (r.hourly < RATES.minimumWage21.april2027) {
+      notes.push(`From 1 April 2027 the minimum wage for people aged 21 and over is ${gbp(RATES.minimumWage21.april2027)} an hour. This salary is below that.`);
+    }
+    if (v.weeks < 52) notes.push('Holiday for part-year workers builds up as you work, so your employer works it out differently. No holiday figure is shown.');
+    return { html: slip('Your pro rata salary, before tax', gbp(r.annual), [
+      ['Per month', gbp(r.monthly)],
+      ['Per paid week', gbp(r.weekly)],
+      ['Per hour', gbp(r.hourly)],
+      ['Share of the full-time salary', r.share + '%'],
+      ...(v.weeks < 52 ? [] : [['Minimum paid holiday a year', plural(r.holidayDays, 'day')]]),
+    ], notes) };
+  },
+
+  ssp(v) {
+    if (!(v.pay > 0)) return fail('pay', 'Enter average pay before tax, for example 480.');
+    if (!validIso(v.start)) return fail('start', 'Enter the first day off sick.');
+    if (v.start < RATES.ssp[0].from) return fail('start', 'This page covers sickness starting on or after 6 April 2026. Older rules were different.');
+    if (!validIso(v.end) || v.end < v.start) return fail('end', 'Enter a last day that is on or after the first day.');
+    if (v.end > addDays(v.start, 1100)) return fail('end', 'Enter a period of 3 years or less.');
+    if (!v.pattern.length) return fail('pattern', 'Tick at least one normal working day.');
+    if (!(v.daysAlreadyPaid >= 0)) return fail('daysAlreadyPaid', 'Enter 0 or more days.');
+    const r = ssp(v);
+    const notes = [];
+    if (!r.missed) notes.push('None of your normal working days fall in this period, so no sick pay is due.');
+    if (r.usesEarnings) notes.push('Your rate is 80% of your average weekly pay, because that is lower than the flat rate.');
+    if (r.reachedLimit) notes.push('You reach the 28-week limit. Your employer should give you form SSP1 so you can claim other support.');
+    if (r.proposed) notes.push('Days from 6 April 2027 use the proposed rate of £127.55 a week.');
+    return { html: slip('Statutory Sick Pay, before tax', gbp(r.total), [
+      ['Working days missed', r.missed],
+      ['Days paid', r.paid],
+      ['Weekly rate', gbp(r.weeklyRate)],
+      ['Daily rate', gbp(r.dailyRate)],
+    ], notes) };
+  },
+
+  maternity(v) {
+    const bad = maternityInput(v);
+    if (bad) return bad;
+    const r = maternity(v);
+    const dates = [
+      ['In this job since, at the latest', day(r.employedBy)],
+      ['Tell your employer by', day(r.qualifyingEnd)],
+      ['Earliest normal start of leave', day(r.earliestLeave)],
+      ['Last day of 52 weeks of leave', day(r.leaveEnd)],
+    ];
+    if (!r.eligible) {
+      return { html: slip('Statutory Maternity Pay', gbp(0), [['Your average weekly pay', gbp(r.awe)], ['Minimum needed', gbp(r.threshold)], ...dates], [
+        'Your average pay is below the minimum for Statutory Maternity Pay. You can still take leave, and you may be able to claim Maternity Allowance.',
+        ...(r.thresholdProposed ? ['The £133 minimum is the proposed figure for April 2027.'] : []),
+      ]) };
+    }
+    const notes = [];
+    if (r.proposed) notes.push('Weeks from April 2027 use the proposed rate of £201.11.');
+    if (r.beyondKnownRates) notes.push('Rates after April 2028 are not known yet, so the last weeks may be higher.');
+    return { html: slip('Statutory Maternity Pay, before tax', gbp(r.total), [
+      ['First 6 weeks', `${gbp(r.weeks[0].amount)} a week`],
+      ['Next 33 weeks', r.weeks[6].amount === r.weeks[38].amount ? `${gbp(r.weeks[6].amount)} a week` : `${gbp(r.weeks[6].amount)}, then ${gbp(r.weeks[38].amount)}`],
+      ['Last day of pay', day(r.payEnd)],
+      ...dates,
+    ], notes) +
+      weekTable(r.weeks) };
+  },
+
+  holiday(v) {
+    if (v.type === 'irregular') {
+      if (!(v.worked > 0)) return fail('worked', 'Enter the hours you worked, for example 30.');
+      if (!(v.earned >= 0)) return fail('earned', 'Enter your pay before tax, or 0.');
+      const r = irregularHoliday(v);
+      return { html: slip('Holiday earned', hrs(r.hours), [
+        ['Hours worked', v.worked],
+        ['Holiday rate', '12.07%'],
+        ...(v.earned ? [['Rolled-up holiday pay, before tax', gbp(r.rolledUp)]] : []),
+      ], [
+        'Hours are rounded to the nearest whole hour, as the law requires.',
+        ...(v.earned ? ['You only get rolled-up holiday pay if your employer uses that method. If not, you are paid when you take the time off.'] : []),
+      ]) };
+    }
+    if (!(v.days > 0 && v.days <= 7)) return fail('days', 'Enter the days you work each week, from 0.5 to 7.');
+    if (!(v.hours > 0 && v.hours <= 100)) return fail('hours', 'Enter your weekly hours, for example 37.5.');
+    if (v.year !== 'full') {
+      if (!validIso(v.yearStart)) return fail('yearStart', 'Enter the date your leave year starts.');
+      if (!validIso(v.date) || !inLeaveYear(v.yearStart, v.date)) return fail('date', 'Enter a date inside this leave year.');
+    }
+    const r = holiday(v);
+    const notes = ['Your employer can count bank holidays as part of this. Your contract may give you more.'];
+    if (v.days > 5) notes.unshift('The legal minimum stops at 28 days, even if you work more than 5 days a week.');
+    if (v.year === 'start') notes.push('In your first year this is rounded up to the next half day.');
+    if (v.year === 'leave') notes.push('Take away the days you have already used. Your employer must pay you for legal holiday you have left.');
+    return { html: slip(v.year === 'full' ? 'Minimum paid holiday a year' : 'Minimum paid holiday for this part of the year', plural(r.days, 'day'), [
+      ['The same in hours', hrs(r.hours)],
+      ['Average working day', hrs(Math.round((v.hours / v.days) * 100) / 100)],
+      ...(v.year === 'full' ? [['In weeks', v.days > 5 ? Math.round((28 / v.days) * 100) / 100 : 5.6]] : [['Share of the leave year', (r.fraction * 100).toFixed(1) + '%']]),
+    ], notes) };
+  },
+
+  nhsLeave(v) {
+    const full = NHS.fullTimeHours[v.nation];
+    if (!(v.hours > 0 && v.hours <= full)) return fail('hours', `Enter your contracted hours, up to ${full} a week.`);
+    if (!(v.publicDays >= 0 && v.publicDays <= 14)) return fail('publicDays', 'Enter the number of bank holidays, from 0 to 14.');
+    if (!(v.months > 0 && v.months <= 12)) return fail('months', 'Enter from 1 to 12 months.');
+    if (!(v.shift > 0 && v.shift <= 24)) return fail('shift', 'Enter the paid hours in your usual shift, for example 7.5.');
+    const r = nhsLeave({ ...v, service: Number(v.service) });
+    const notes = [];
+    if (v.hours < full) notes.push('Your employer may round part-time leave, so its figure can differ by up to half a day.');
+    if (v.months < 12) notes.push('This shares your leave out by month. Some employers do it by day.');
+    if (v.nation === 'ni' && v.publicDays === 8) notes.push('Northern Ireland has 10 public holidays in a normal year. Change the number if you need to.');
+    return { html: slip('Leave and bank holidays', hrs(r.total), [
+      ['Annual leave', hrs(r.leave)],
+      ['Bank holidays', hrs(r.bank)],
+      ['Full-time annual leave at your service', plural(r.days, 'day')],
+      [`In shifts of ${hrs(v.shift)}`, r.shifts],
+    ], notes) };
+  },
+
+  nhsRedundancy(v) {
+    const full = NHS.fullTimeHours[v.nation];
+    if (!(v.salary > 0)) return fail('salary', 'Enter your full-time yearly salary, for example 39043.');
+    if (!(v.hours > 0 && v.hours <= full)) return fail('hours', `Enter your contracted hours, up to ${full} a week.`);
+    if (!(v.years >= 0 && Number.isInteger(v.years))) return fail('years', 'Enter complete years of NHS service, for example 12.');
+    const r = nhsRedundancy(v);
+    if (!r.eligible) return { html: slip('NHS redundancy pay', gbp(0), [['Service needed', '2 years']], ['You need 2 years of continuous NHS service to get redundancy pay.']) };
+    const notes = [];
+    if (r.used < v.salary) notes.push('In England, full-time pay above £80,000 a year is not counted.');
+    if (r.used > v.salary) notes.push('In England, full-time pay below £23,000 is treated as £23,000.');
+    if (v.years > 24) notes.push('Only 24 years of service count.');
+    notes.push(r.over ? 'The first £30,000 is tax free. The rest is taxed as income.' : 'This is under £30,000, so it is tax free.');
+    notes.push('It already includes your statutory redundancy pay. Notice pay and unused leave are extra.');
+    return { html: slip('NHS redundancy pay', gbp(r.pay), [
+      ['Years counted', r.counted],
+      ['One month’s pay', gbp(r.month)],
+      ['Tax free part', gbp(r.pay - r.over)],
+      ['Taxable part', gbp(r.over)],
+    ], notes) };
+  },
+
+  nhsMaternity(v) {
+    const bad = maternityInput(v);
+    if (bad) return bad;
+    const r = nhsMaternity(v);
+    if (!r.eligible) return fail('pay', `Average pay below ${gbp(r.threshold)} a week does not qualify for Statutory Maternity Pay, so this calculator cannot give a total. Ask your employer about Maternity Allowance.`);
+    const span = (a, b) => (r.weeks[a].amount === r.weeks[b].amount ? `${gbp(r.weeks[a].amount)} a week` : `${gbp(r.weeks[a].amount)}, then ${gbp(r.weeks[b].amount)}`);
+    const notes = ['This is for people with 12 months of NHS service who plan to go back to the NHS for at least 3 months.'];
+    if (r.proposed) notes.push('Weeks from April 2027 use the proposed statutory rate of £201.11.');
+    if (r.beyondKnownRates) notes.push('Rates after April 2028 are not known yet, so the last weeks may be higher.');
+    return { html: slip('NHS maternity pay, before tax', gbp(r.total), [
+      ['Weeks 1 to 8, full pay', span(0, 7)],
+      ['Weeks 9 to 26, half pay plus statutory', span(8, 25)],
+      ['Weeks 27 to 39, statutory only', span(26, 38)],
+      ['Weeks 40 to 52', 'Unpaid'],
+      ['Spread evenly over 12 months', gbp(r.total / 12) + ' a month'],
+      ['Statutory pay alone would be', gbp(r.statutoryOnly)],
+      ['In NHS service since, at the latest', day(r.serviceBy)],
+      ['Tell your employer by', day(r.qualifyingEnd)],
+      ['Last day of 52 weeks of leave', day(r.leaveEnd)],
+    ], notes) + weekTable(r.weeks) };
+  },
+};
+
+export function readForm(form) {
+  const v = {};
+  for (const el of form.elements) {
+    if (!el.name) continue;
+    if (el.type === 'checkbox') {
+      v[el.name] ||= [];
+      if (el.checked) v[el.name].push(Number(el.value));
+    } else if (el.dataset.type === 'number') {
+      const text = el.value.replace(/[£,\s]/g, '');
+      v[el.name] = text === '' ? NaN : Number(text);
+    } else v[el.name] = el.value;
+  }
+  return v;
+}
+
+export function start(doc) {
+  const form = doc.querySelector('form[data-calc]');
+  if (!form) return;
+  const out = doc.getElementById('result');
+  const error = doc.getElementById('error');
+  const toggle = () => form.querySelectorAll('[data-when]').forEach((el) => {
+    const [name, values] = el.dataset.when.split(':');
+    el.hidden = !values.split(',').includes(form.elements[name].value);
+  });
+  toggle();
+  const run = (focus) => {
+    form.querySelectorAll('[aria-invalid]').forEach((el) => {
+      el.removeAttribute('aria-invalid');
+      el.removeAttribute('aria-describedby');
+    });
+    const r = calculators[form.dataset.calc](readForm(form));
+    error.hidden = !r.message;
+    error.textContent = r.message || '';
+    out.hidden = !!r.message;
+    if (r.message) {
+      const el = form.elements[r.field];
+      const target = el.length && !el.tagName ? el[0] : el;
+      target.setAttribute('aria-invalid', 'true');
+      target.setAttribute('aria-describedby', 'error');
+      if (focus) target.focus();
+      return;
+    }
+    out.innerHTML = r.html;
+    doc.getElementById('example').hidden = true;
+  };
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(true);
+    if (!out.hidden && out.getBoundingClientRect().bottom > innerHeight) out.scrollIntoView({ block: 'nearest' });
+  });
+  form.addEventListener('change', () => { toggle(); run(false); });
+}
