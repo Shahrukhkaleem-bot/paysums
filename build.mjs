@@ -124,7 +124,9 @@ const write = (slug, html) => {
 };
 const site = { '@type': 'WebSite', '@id': `${url('')}#website`, name: cfg.name, url: url('') };
 const publisher = { '@type': 'Organization', '@id': `${url('')}#organization`, name: cfg.name, url: url('') };
-const webPage = (slug, name) => ({ '@type': 'WebPage', '@id': url(slug), url: url(slug), name, inLanguage: 'en-GB', isPartOf: site, publisher, dateModified: cfg.updated });
+// A page can carry its own date, so changing one page does not re-date the rest.
+const changed = (slug) => pages.find((p) => p.slug === slug)?.updated || cfg.updated;
+const webPage = (slug, name) => ({ '@type': 'WebPage', '@id': url(slug), url: url(slug), name, inLanguage: 'en-GB', isPartOf: site, publisher, dateModified: changed(slug) });
 const crumb = (slug, name) => ({ '@type': 'BreadcrumbList', itemListElement: [
   { '@type': 'ListItem', position: 1, name: 'Home', item: url('') },
   { '@type': 'ListItem', position: 2, name, item: url(slug) },
@@ -255,7 +257,7 @@ if (cfg.contactEmail) write('contact', layout({
 writeFileSync(`${out}/404.html`, layout({ slug: '404', noindex: true, title: `Page not found | ${cfg.name}`, description: 'This page does not exist.', main: `<div class="head plain"><div class="wrap"><h1>Page not found</h1><p class="lead">The page may have moved. Pick a calculator below, or go to the <a href="/">home page</a>.</p></div></div><div class="wrap"><div class="group-head"><h2>Calculators</h2></div>${cards(pages)}</div>` }));
 
 const slugs = ['', ...pages.map((p) => p.slug), ...infoLinks.map(([s]) => s)];
-writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${slugs.map((s) => `<url><loc>${url(s)}</loc><lastmod>${cfg.updated}</lastmod></url>`).join('\n')}\n</urlset>\n`);
+writeFileSync(`${out}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${slugs.map((s) => `<url><loc>${url(s)}</loc><lastmod>${changed(s)}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 writeFileSync(`${out}/robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${base}/sitemap.xml\n`);
 writeFileSync(`${out}/_headers`, `/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n/assets/app.*\n  Cache-Control: public, max-age=31536000, immutable\n`);
 

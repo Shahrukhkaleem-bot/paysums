@@ -1,4 +1,4 @@
-import { RATES, redundancy, redundancyWeeks, proRata, ssp, maternity, holiday, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS, nhsPay, nhsHourly, NHS_PAY, NHS_PENSION, HCAS, unsocialRate } from './calc.js';
+import { RATES, redundancy, redundancyWeeks, proRata, ssp, maternity, holiday, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS, incomeTax, employeeNi, nhsPay, nhsHourly, NHS_PAY, NHS_PENSION, HCAS, unsocialRate } from './calc.js';
 import { gbp, gbp0, day } from './ui.js';
 
 const GOV = 'https://www.gov.uk/';
@@ -17,6 +17,7 @@ const src = {
   ni: ['https://github.com/alphagov/smart-answers/blob/main/config/smart_answers/rates/redundancy_pay_northern_ireland.yml', 'Northern Ireland weekly limits used by the GOV.UK calculator'],
 };
 Object.assign(src, {
+  ptw: [GOV + 'part-time-worker-rights', 'Part-time workers’ rights'],
   holcalc: [GOV + 'holiday-entitlement-rights/calculate-leave-entitlement', 'How leave builds up'],
   holpay: [GOV + 'holiday-entitlement-rights/holiday-pay', 'Holiday pay'],
   bank: [GOV + 'bank-holidays', 'Bank holiday dates'],
@@ -77,6 +78,7 @@ const table = (caption, head, rows, cls = '') =>
 
 const exRed = redundancy({ age: 45, years: 10, pay: 600 });
 const exPro = proRata({ salary: 30000, fullHours: 37.5, hours: 22.5, days: 3 });
+const home = (pay) => pay - incomeTax(pay) - employeeNi(pay);
 const exTerm = proRata({ salary: 26000, fullHours: 37, hours: 37, weeks: 44, days: 5 });
 const exSmp = maternity({ due: '2027-06-16', start: '2027-05-31', pay: 520 });
 const month = (weekly) => gbp((weekly * 52) / 12);
@@ -190,42 +192,64 @@ ${table('Weeks of statutory redundancy pay', ['Age', ...range(2, 20)], range(18,
   {
     slug: 'pro-rata-salary-calculator',
     nav: 'Pro rata salary',
-    title: 'Pro Rata Calculator UK: Part-Time Salary and Pay 2026/27',
-    description: 'Turn a full-time salary into part-time or term-time pay. See your yearly, monthly, weekly and hourly pay, plus your minimum holiday days.',
+    title: 'Pro Rata Calculator UK: Salary, Hours and Take-Home Pay',
+    description: 'Work out a pro rata salary from your hours or days. See pay a year, month, week and hour, take-home pay for 2026/27 and your holiday days.',
     h1: 'Pro rata salary calculator',
-    summary: 'Part-time or term-time pay from a full-time salary, with holiday days.',
+    summary: 'Part-time or term-time pay from a full-time salary, with take-home pay.',
     lead: 'A job advert says “£30,000 pro rata”. Enter the hours to see what you would really be paid.',
     calc: 'proRata',
-    example: { salary: 30000, fullHours: 37.5, hours: 22.5, days: 3, weeks: 52 },
+    updated: '2027-01-02',
+    example: { salary: 30000, fullHours: 37.5, hours: 22.5, days: 3, weeks: 52, nation: 'uk' },
     form: `${num('salary', 'Full-time salary a year', 30000)}
 <div class="pair">${num('fullHours', 'Full-time hours a week', 37.5)}${num('hours', 'Your hours a week', 22.5)}</div>
 <div class="pair">${num('days', 'Days you work a week', 3)}${num('weeks', 'Paid weeks a year', 52)}</div>
-<p class="hint">For term-time jobs, use the paid weeks in the contract, including paid holiday. Otherwise leave it at 52.</p>`,
+<p class="hint">For term-time jobs, use the paid weeks in the contract, including paid holiday. Otherwise leave it at 52.</p>
+${select('nation', 'Where you live', [['uk', 'England, Wales or NI'], ['scotland', 'Scotland']], 'uk')}`,
     button: 'Work out my pay',
-    body: `<h2>What does pro rata mean?</h2>
-<p>Pro rata means “in proportion”. A pro rata salary is the part of a full-time salary that matches the hours you work. If an advert says “£30,000 pro rata” and you work half the full-time hours, you are paid £15,000. The hourly rate is the same as a full-time worker’s.</p>
-<h2>How to work out a pro rata salary</h2>
-<p>Divide your hours by the full-time hours, then multiply by the full-time salary.</p>
-<p><strong>Full-time salary × your hours ÷ full-time hours</strong></p>
-<h3>Example: 3 days a week</h3>
-<p>A job pays £30,000 for 37.5 hours a week. You will work 22.5 hours. That is 60% of full time, so your salary is <strong>${gbp0(exPro.annual)}</strong> a year, or ${gbp0(exPro.monthly)} a month before tax.</p>
-<h3>Example: term time only</h3>
-<p>A school job pays £26,000 for a full year at 37 hours a week. You work full hours but are paid for 44 weeks. £26,000 × 44 ÷ 52 = <strong>${gbp0(exTerm.annual)}</strong>. Many schools spread this over 12 equal months, which gives ${gbp(exTerm.monthly)} a month.</p>
-<h3>Work out pro rata pay per month, week or hour</h3>
+    body: `<h2>How to work out pro rata salary</h2>
+<p>Divide your weekly hours by the full-time weekly hours, then multiply by the full-time salary.</p>
+<p><strong>Pro rata salary = full-time salary × your hours ÷ full-time hours</strong></p>
+<ol><li>Find the full-time salary and full-time hours in the job advert or contract. Most full-time jobs are 35 to 40 hours a week, not counting unpaid breaks.</li>
+<li>Divide your hours by the full-time hours. For 22.5 hours out of 37.5, that is 0.6, or 60%.</li>
+<li>Multiply the full-time salary by that number. £30,000 × 0.6 = <strong>${gbp0(exPro.annual)}</strong> a year, or ${gbp0(exPro.monthly)} a month before tax.</li></ol>
+<p>To get your pay for a shorter period:</p>
 <ul><li>Month: pro rata salary ÷ 12</li><li>Week: pro rata salary ÷ 52</li><li>Hour: full-time salary ÷ 52 ÷ full-time weekly hours</li></ul>
 <p>Some employers divide by 52.14 weeks rather than 52, so their figure can be slightly different.</p>
-<h2>Pro rata pay by days worked</h2>
-${table('Yearly pay before tax, based on a 5-day full-time week', ['Full-time salary', '4 days', '3 days', '2.5 days', '2 days', '1 day'], [20000, 24000, 25000, 26000, 28000, 30000, 32000, 35000, 40000, 45000, 50000].map((s) => [gbp0(s), ...[4, 3, 2.5, 2, 1].map((d) => gbp0(proRata({ salary: s, fullHours: 5, hours: d }).annual))]))}
-<h2>Pro rata holiday</h2>
+<h2>What does pro rata mean?</h2>
+<p>Pro rata means “in proportion”. A pro rata salary is the part of a full-time salary that matches the hours you work. If an advert says “£30,000 pro rata” and you work half the full-time hours, you are paid £15,000. The hourly rate is the same as a full-time worker’s.</p>
+<p>Part-time workers have a legal right to the same pay rate as full-time staff doing similar work, unless the employer has a good reason to treat them differently. Overtime is different: you may not get a higher rate until you have worked more than the normal full-time hours.</p>
+<h2>Pro rata hours: salary by hours a week</h2>
+<p>Use this table if full time is 37.5 hours. For any other full-time week, use the calculator.</p>
+${table('Yearly pay before tax, based on a 37.5-hour full-time week', ['Hours a week', 'Share of full time', '£25,000', '£30,000', '£35,000'], [32, 30, 28, 25, 24, 22.5, 20, 18.75, 16, 15, 7.5].map((hours) => [hours, proRata({ salary: 30000, fullHours: 37.5, hours }).share + '%', ...[25000, 30000, 35000].map((salary) => whole(proRata({ salary, fullHours: 37.5, hours }).annual))]))}
+<p>Your share of full time is also called FTE, or full-time equivalent. Working 60% of full-time hours is 0.6 FTE. To turn FTE into hours, multiply it by the full-time hours: 0.6 × 37.5 = 22.5 hours.</p>
+<h2>Pro rata salary by days a week</h2>
+${table('Yearly pay before tax, based on a 5-day full-time week', ['Full-time salary', '4 days', '3 days', '2.5 days', '2 days', '1 day'], [20000, 24000, 25000, 26000, 27000, 28000, 30000, 32000, 35000, 40000, 45000, 50000].map((s) => [gbp0(s), ...[4, 3, 2.5, 2, 1].map((d) => gbp0(proRata({ salary: s, fullHours: 5, hours: d }).annual))]))}
+<p>This assumes every working day is the same length. If yours are not, use hours.</p>
+<h2>Pro rata take-home pay</h2>
+<p>You pay no Income Tax on the first £12,570 you earn. Part-time pay uses up less of the taxed part, so you keep more of each pound. On £30,000, going from 5 days to 3 cuts your pay by 40%, but your take-home pay falls by only ${Math.round((1 - home(18000) / home(30000)) * 100)}%.</p>
+${table('Monthly take-home pay after tax and National Insurance, 2026 to 2027', ['Full-time salary', '5 days', '4 days', '3 days', '2.5 days', '2 days'], [25000, 28000, 30000, 35000, 40000, 50000].map((s) => [gbp0(s), ...[5, 4, 3, 2.5, 2].map((d) => whole(home(s * d / 5) / 12))]))}
+<p>These figures are for England, Wales and Northern Ireland with the standard tax code, before pension or student loan payments. The calculator also covers Scotland. If you have a second job, that job is usually taxed from the first pound.</p>
+<h2>Term-time only salary</h2>
+<p>For a term-time job, multiply by the weeks you are paid for as well. That includes your paid holiday.</p>
+<p><strong>Full-time salary × your hours ÷ full-time hours × paid weeks ÷ 52</strong></p>
+<p>Example: a school job pays £26,000 for a full year at 37 hours a week. You work full hours but are paid for 44 weeks. £26,000 × 44 ÷ 52 = <strong>${gbp0(exTerm.annual)}</strong>. Many schools spread this over 12 equal months, which gives ${gbp(exTerm.monthly)} a month.</p>
+<h2>Starting or leaving part way through a month</h2>
+<p>You are paid for the part of the month you worked. Employers usually do this in one of two ways, and the answers differ a little. Your contract should say which one applies.</p>
+<ul><li><strong>Calendar days:</strong> monthly pay × days employed ÷ days in the month</li><li><strong>Working days:</strong> monthly pay × days worked ÷ working days in the month</li></ul>
+<p>Example: you earn £2,000 a month and start on Monday 14 June 2027. By calendar days you get £2,000 × 17 ÷ 30 = ${gbp(2000 * 17 / 30)}. By working days, Monday to Friday, you get £2,000 × 13 ÷ 22 = ${gbp(2000 * 13 / 22)}.</p>
+<h2>Pro rata holiday and bank holidays</h2>
 <p>People who work regular hours all year get at least 5.6 weeks of paid holiday. Multiply your days a week by 5.6. The legal minimum stops at 28 days, and employers can count bank holidays towards it.</p>
 ${table('Minimum paid holiday a year', ['Days worked a week', 'Holiday days'], [1, 2, 2.5, 3, 4, 5, 6].map((d) => [d, proRata({ salary: 1, fullHours: 1, hours: 1, days: d }).holidayDays]))}
+<p>If full-time staff get more than the minimum, work out your share in the same way. For 25 days plus 8 bank holidays, someone on 3 days a week gets 33 × 3 ÷ 5 = 19.8 days in total.</p>
 <p>If your hours change often, or you work only part of the year, holiday builds up at 12.07% of the hours you work. The <a href="/holiday-entitlement-calculator/">holiday entitlement calculator</a> covers this, and people who start or leave part way through the year.</p>
-<p>Work for the NHS? The <a href="/nhs-pay-calculator/">NHS pay calculator</a> has every band, and the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a> covers holiday.</p>
-<h2>Pro rata pension payments</h2>
+<h2>Pro rata pay in the NHS</h2>
+<p>NHS pay is pro rata too, and full time is usually 37.5 hours. The <a href="/nhs-pay-calculator/">NHS pay calculator</a> has every band, and the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a> covers holiday.</p>
+<h2>Pro rata pension and sick pay</h2>
 <p>Your workplace pension is worked out on what you actually earn, not on the full-time salary. The <a href="/pension-contribution-calculator/">pension contribution calculator</a> shows what goes in each month.</p>
+<p>Statutory Sick Pay is not cut in line with your hours. You get ${gbp(RATES.ssp[0].rate)} a week or 80% of your normal weekly earnings, whichever is lower. The <a href="/statutory-sick-pay-calculator/">sick pay calculator</a> works it out from the days you usually work.</p>
 <h2>Check it against the minimum wage</h2>
 <p>For people aged 21 and over the minimum is ${gbp(RATES.minimumWage21.april2026)} an hour. It goes up to ${gbp(RATES.minimumWage21.april2027)} on 1 April 2027. The calculator tells you if the salary looks lower than this.</p>`,
-    sources: ['holiday', 'wage'],
+    sources: ['ptw', 'holiday', 'it', 'scotTax', 'rates', 'ssp', 'wage'],
   },
   {
     slug: 'statutory-sick-pay-calculator',
@@ -464,6 +488,7 @@ ${table('Percentage of the list price you are taxed on', ['Type of car', '2026/2
   },
   {
     slug: 'pension-contribution-calculator',
+    updated: '2027-01-02',
     nav: 'Pension contributions',
     checked: '2026-12-31',
     title: 'Pension Contribution Calculator UK 2026/27: Workplace',
@@ -493,6 +518,7 @@ ${table('Minimum workplace pension contributions', ['Who pays', 'Share'], [['You
 <h2>Pension contributions by salary</h2>
 ${table('Each month at the minimum 5% and 3%, on qualifying earnings', ['Salary', 'You, with tax relief', 'Employer', 'Total', 'Take-home falls by'], [15000, 20000, 25000, 30000, 35000, 40000, 50000, 60000].map((salary) => { const r = pensionContribution({ salary, employee: 5, employer: 3 }); return [gbp0(salary), gbp(r.own / 12), gbp(r.company / 12), gbp(r.total / 12), gbp(r.drop / 12)]; }))}
 <p>The last column is for net pay schemes in England, Wales and Northern Ireland.</p>
+<p>If you work part time, use your real pay and not the full-time salary. The <a href="/pro-rata-salary-calculator/">pro rata salary calculator</a> works it out.</p>
 <h2>How pension tax relief works</h2>
 <ul><li><strong>Net pay.</strong> Your contribution comes out of your pay before tax. You get all your tax relief straight away.</li><li><strong>Relief at source.</strong> Your contribution comes out after tax. You pay £80 and your pension provider adds £20.</li><li><strong>Salary sacrifice.</strong> You accept a lower salary and your employer pays the money in. You save National Insurance as well as tax.</li></ul>
 <p>To compare them in more detail, use the <a href="/salary-sacrifice-calculator/">salary sacrifice calculator</a>.</p>
@@ -511,6 +537,7 @@ ${table('Each month at the minimum 5% and 3%, on qualifying earnings', ['Salary'
   },
   {
     slug: 'employer-cost-calculator',
+    updated: '2027-01-02',
     nav: 'Employer cost',
     checked: '2026-12-31',
     title: 'Employer Cost Calculator UK 2026/27: NI and Pension',
@@ -546,6 +573,7 @@ ${table('Yearly cost of one employee, 2026 to 2027', ['Salary', 'Employer NI', '
 <p>You must enrol staff who are aged from 22 up to State Pension age and earn at least £10,000 a year. The minimum you pay is 3% of their earnings between £6,240 and £50,270. To see what the employee pays, use the <a href="/pension-contribution-calculator/">pension contribution calculator</a>.</p>
 <h2>Cost for each hour worked</h2>
 <p>You pay for holiday as well as working time. The calculator takes 5.6 weeks of holiday off the year, then divides the total cost by the hours left. This helps when you set prices or compare an employee with a contractor.</p>
+<p>Hiring someone part time? Work out the salary first with the <a href="/pro-rata-salary-calculator/">pro rata calculator</a>, then enter it here.</p>
 <h2>Other costs to plan for</h2>
 <ul><li>Sick pay, which you now pay from the first day. See the <a href="/statutory-sick-pay-calculator/">sick pay calculator</a>.</li><li>Employers’ liability insurance, which most employers must have.</li><li>Recruitment, equipment, software and training.</li><li>Apprenticeship Levy of 0.5%, if your yearly pay bill is over £3 million.</li><li>Redundancy pay after 2 years. See the <a href="/redundancy-pay-calculator/">redundancy calculator</a>.</li></ul>
 <h2>Can salary sacrifice cut the cost?</h2>
@@ -556,6 +584,7 @@ ${table('Yearly cost of one employee, 2026 to 2027', ['Salary', 'Employer NI', '
   },
   {
     slug: 'nhs-pay-calculator',
+    updated: '2027-01-02',
     nav: 'NHS pay',
     checked: '2026-12-31',
     title: 'NHS Pay Calculator 2026/27: Take-Home Pay by Band',
@@ -603,6 +632,7 @@ ${table('Extra pay for unsocial hours', ['Band', 'Nights and Saturdays', 'Sunday
 ${table('London supplement, 2026 to 2027', ['Zone', 'Share of basic pay', 'Least', 'Most'], [['Inner London', 'inner'], ['Outer London', 'outer'], ['Fringe', 'fringe']].map(([t, z]) => [t, HCAS[z][0] * 100 + '%', gbp0(HCAS[z][1]), gbp0(HCAS[z][2])]))}
 <h2>Part-time NHS pay</h2>
 <p>Divide your hours by full-time hours, then multiply by the full-time salary. Full time is 37.5 hours, or 36 in Scotland. Your take-home pay does not fall by as much, because you pay less tax. Part-time staff also get a share of leave, which the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a> works out in hours.</p>
+<p>For a part-time job outside the NHS, use the <a href="/pro-rata-salary-calculator/">pro rata salary calculator</a>.</p>
 <h2>Why your payslip may differ</h2>
 <ul><li>You have a tax code other than 1257L, or a second job.</li><li>You started, left or moved up a pay point part way through the year.</li><li>You pay for parking, a union, or a car or bike through salary sacrifice. See the <a href="/car-salary-sacrifice-calculator/">car salary sacrifice calculator</a>.</li><li>You are on maternity leave. Use the <a href="/nhs-maternity-pay-calculator/">NHS maternity pay calculator</a>.</li><li>Payroll works out tax each month, so figures can differ by a few pence.</li></ul>
 <p>This page is for Agenda for Change staff. Doctors, dentists and very senior managers have different contracts. If your job is at risk, the <a href="/nhs-redundancy-calculator/">NHS redundancy calculator</a> shows what you could get.</p>`,

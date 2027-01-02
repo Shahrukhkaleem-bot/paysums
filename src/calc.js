@@ -68,13 +68,14 @@ export function redundancy({ age, years, pay, period = 'week', cap = RATES.redun
   };
 }
 
-export function proRata({ salary, fullHours, hours, weeks = 52, days = 0 }) {
+export function proRata({ salary, fullHours, hours, weeks = 52, days = 0, nation = 'uk' }) {
   const annual = (salary * hours * weeks) / (fullHours * 52);
   return {
     annual: round(annual, 2),
     monthly: round(annual / 12, 2),
     weekly: round(annual / weeks, 2),
     hourly: round(salary / (52 * fullHours), 2),
+    takeHome: round(annual - incomeTax(annual, nation) - employeeNi(annual), 2),
     share: round((annual / salary) * 100, 1),
     holidayDays: round(Math.min(28, days * 5.6), 1),
   };

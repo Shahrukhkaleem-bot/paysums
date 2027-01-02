@@ -28,6 +28,8 @@ test('pro rata', () => {
   assert.equal(r.monthly, 1500);
   assert.equal(r.holidayDays, 16.8);
   assert.equal(r.hourly, 15.38);
+  // 18,000: tax (18,000 - 12,570) x 20% = 1,086 and National Insurance 5,430 x 8% = 434.40.
+  assert.equal(r.takeHome, 16479.6);
   assert.equal(proRata({ salary: 26000, fullHours: 40, hours: 40, weeks: 44, days: 5 }).annual, 22000);
   assert.equal(proRata({ salary: 1, fullHours: 1, hours: 1, days: 6 }).holidayDays, 28);
 });

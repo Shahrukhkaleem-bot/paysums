@@ -70,7 +70,7 @@ export const calculators = {
     if (!(v.weeks > 0 && v.weeks <= 52)) return fail('weeks', 'Enter paid weeks from 1 to 52. Use 52 if you work all year.');
     if (!(v.days > 0 && v.days <= 7)) return fail('days', 'Enter the days you work each week, from 0.5 to 7.');
     const r = proRata(v);
-    const notes = [];
+    const notes = ['Take-home pay is after Income Tax and National Insurance, with the standard tax code. Pension and student loan payments are not taken off.'];
     if (r.hourly < RATES.minimumWage21.april2026) {
       notes.push(`This works out at ${gbp(r.hourly)} an hour. The minimum wage for people aged 21 and over is ${gbp(RATES.minimumWage21.april2026)}.`);
     } else if (r.hourly < RATES.minimumWage21.april2027) {
@@ -79,6 +79,7 @@ export const calculators = {
     if (v.weeks < 52) notes.push('Holiday for part-year workers builds up as you work, so your employer works it out differently. No holiday figure is shown.');
     return { html: slip('Your pro rata salary, before tax', gbp(r.annual), [
       ['Per month', gbp(r.monthly)],
+      ['Take-home pay a month', gbp(r.takeHome / 12)],
       ['Per paid week', gbp(r.weekly)],
       ['Per hour', gbp(r.hourly)],
       ['Share of the full-time salary', r.share + '%'],
