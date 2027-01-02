@@ -26,7 +26,7 @@ for (const p of pages) if (existsSync(`src/og/${p.slug}.png`)) copyFileSync(`src
 
 const url = (slug) => `${base}/${slug ? slug + '/' : ''}`;
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-const infoLinks = [['how-we-check', 'How we check the figures'], ['privacy', 'Privacy'], ...(cfg.contactEmail ? [['contact', 'Contact']] : [])];
+const infoLinks = [['about', 'About PaySums'], ['how-we-check', 'How we check the figures'], ['privacy', 'Privacy'], ...(cfg.contactEmail ? [['contact', 'Contact']] : [])];
 
 // Line icons, drawn for this site on a 24 unit grid.
 const shapes = {
@@ -124,9 +124,13 @@ const write = (slug, html) => {
 };
 const site = { '@type': 'WebSite', '@id': `${url('')}#website`, name: cfg.name, url: url('') };
 const publisher = { '@type': 'Organization', '@id': `${url('')}#organization`, name: cfg.name, url: url('') };
+const organization = { ...publisher, logo: `${base}/assets/icon-180.png`, description: 'Free UK pay and leave calculators, independent of the government and the NHS.', publishingPrinciples: url('how-we-check'),
+  ...(cfg.contactEmail ? { email: cfg.contactEmail, contactPoint: { '@type': 'ContactPoint', contactType: 'corrections', email: cfg.contactEmail, url: url('contact') } } : {}) };
 // A page can carry its own date, so changing one page does not re-date the rest.
-const changed = (slug) => pages.find((p) => p.slug === slug)?.updated || cfg.updated;
-const webPage = (slug, name) => ({ '@type': 'WebPage', '@id': url(slug), url: url(slug), name, inLanguage: 'en-GB', isPartOf: site, publisher, dateModified: changed(slug) });
+const infoChanged = { '': '2027-01-02', about: '2027-01-02', 'how-we-check': '2027-01-02' };
+const changed = (slug) => pages.find((p) => p.slug === slug)?.updated || infoChanged[slug] || cfg.updated;
+const byline = (slug) => `<p class="by">By <a href="/about/">${cfg.name}</a>. Page updated on <time datetime="${changed(slug)}">${day(changed(slug))}</time>. <a href="/how-we-check/">How we check</a></p>`;
+const webPage = (slug, name) => ({ '@type': 'WebPage', '@id': url(slug), url: url(slug), name, inLanguage: 'en-GB', isPartOf: site, author: { '@id': publisher['@id'] }, publisher, dateModified: changed(slug) });
 const crumb = (slug, name) => ({ '@type': 'BreadcrumbList', itemListElement: [
   { '@type': 'ListItem', position: 1, name: 'Home', item: url('') },
   { '@type': 'ListItem', position: 2, name, item: url(slug) },
@@ -137,15 +141,16 @@ for (const p of pages) {
   if (!result.html) throw new Error(`${p.slug}: the example is not valid: ${result.message}`);
   const text = withContents(`${p.body}
 <h2>Sources</h2>
-<ul>${p.sources.map(([href, t]) => `<li><a href="${href}">${t}</a></li>`).join('')}</ul>`);
+<ul>${p.sources.map(([href, t]) => `<li><a href="${href}">${t}</a></li>`).join('')}</ul>${cfg.contactEmail ? '\n<p>Found a mistake? <a href="/contact/">Tell us</a> and we will check it.</p>' : ''}`);
   write(p.slug, layout({
     ...p, script: true,
     schema: [
       { '@type': 'WebApplication', name: p.h1, url: url(p.slug), description: p.description, applicationCategory: 'FinanceApplication', operatingSystem: 'Any', inLanguage: 'en-GB', isAccessibleForFree: true, image: `${base}/assets/${shareImage(p.slug)}`, publisher, mainEntityOfPage: { '@id': url(p.slug) }, offers: { '@type': 'Offer', price: '0', priceCurrency: 'GBP' } },
       webPage(p.slug, p.title),
+      organization,
       crumb(p.slug, p.h1),
     ],
-    main: `${head(p.h1, p.lead, checkedOn(p.checked || cfg.checked), '')}
+    main: `${head(p.h1, p.lead, checkedOn(p.checked || cfg.checked) + byline(p.slug), '')}
 <div class="wrap">
 <div class="tool">
 <form data-calc="${p.calc}" novalidate>
@@ -191,7 +196,7 @@ write('', layout({
   description: 'Free UK calculators for redundancy, holiday, sick pay, maternity pay, salary sacrifice, pensions and NHS take-home pay. Uses official rates.',
   schema: [
     { ...site, inLanguage: 'en-GB', publisher },
-    { ...publisher, logo: `${base}/assets/icon-180.png`, ...(cfg.contactEmail ? { email: cfg.contactEmail } : {}) },
+    organization,
   ],
   main: `<div class="hero"><div class="wrap"><div><h1>UK pay and leave calculators</h1>
 <p class="lead">Free calculators for redundancy, holiday, part-time work, sickness, maternity leave and pensions in the UK, with separate ones for NHS staff.</p>
@@ -220,7 +225,7 @@ ${cards(nhs.filter((p) => !p.slug.includes('-band-')), ' four')}
 <section class="trust"><div class="group-head"><h2>Why you can check our sums</h2></div><div>
 <div><h3>${icon('book')}Official sources</h3><p>Rates come from GOV.UK and the NHS staff handbook. Every calculator links to the pages it uses.</p></div>
 <div><h3>${icon('tick')}Tested before publishing</h3><p>We test every calculator, against published examples where there are any. If a test fails, the change does not go live.</p></div>
-<div><h3>${icon('lock')}Private</h3><p>No sign-up. The sums run in your browser, and what you type is not sent to us or saved.</p></div></div></section>
+<div><h3>${icon('lock')}Private</h3><p>No sign-up. The sums run in your browser, and what you type is not sent to us or saved. <a href="/about/">About ${cfg.name}</a></p></div></div></section>
 </div>
 <script>${finder}</script>`,
 }));
@@ -228,14 +233,32 @@ ${cards(nhs.filter((p) => !p.slug.includes('-band-')), ' four')}
 write('how-we-check', layout({
   slug: 'how-we-check', title: `How We Check Our Pay Figures | ${cfg.name}`,
   description: 'Where the rates in our UK pay calculators come from, how we test the sums, and what the results leave out.',
-  schema: [crumb('how-we-check', 'How we check the figures')],
+  schema: [webPage('how-we-check', 'How we check the figures'), organization, crumb('how-we-check', 'How we check the figures')],
   main: `${head('How we check the figures', 'Pay rules change every April. This is how we keep the calculators right.')}<div class="wrap"><article class="copy solo">
 <h2>Where the figures come from</h2><p>Rates and rules come from GOV.UK. NHS rules come from the NHS terms and conditions of service handbook, published by NHS Employers. Each calculator lists the exact pages it uses. The last full check was on ${day(cfg.checked)}.</p>
 <h2>How we test the sums</h2><p>GOV.UK publishes the code of its own calculators. We run our <a href="/redundancy-pay-calculator/">redundancy</a>, <a href="/holiday-entitlement-calculator/">holiday</a> and <a href="/maternity-pay-calculator/">maternity</a> sums against its test cases, and our <a href="/statutory-sick-pay-calculator/">sick pay</a> sums against its published daily tables. The site is not published if a test fails.</p>
-<p>The NHS calculators for <a href="/nhs-annual-leave-calculator/">annual leave</a>, <a href="/nhs-redundancy-calculator/">redundancy</a> and <a href="/nhs-maternity-pay-calculator/">maternity pay</a> are tested against the handbook’s rules and the worked example that NHS Employers publishes. The <a href="/nhs-pay-calculator/">NHS pay calculator</a> is tested against the published hourly rates and London pay tables.</p>
+<p>The NHS calculators for <a href="/nhs-annual-leave-calculator/">annual leave</a>, <a href="/nhs-redundancy-calculator/">redundancy</a> and <a href="/nhs-maternity-pay-calculator/">maternity pay</a> are tested against the handbook’s rules. The redundancy one is also tested against the worked example that NHS Employers publishes. The <a href="/nhs-pay-calculator/">NHS pay calculator</a> is tested against the published hourly rates and London pay tables.</p>
+<p>Our <a href="/pension-contribution-calculator/">pension</a> sums are tested against the examples on GOV.UK. Our <a href="/pro-rata-salary-calculator/">pro rata</a> and <a href="/nhs-car-salary-sacrifice-calculator/">NHS car</a> sums are tested against figures worked out from the published rates and pay scales.</p>
 <p>We did not find an official calculator to compare our <a href="/salary-sacrifice-calculator/">salary sacrifice</a>, <a href="/car-salary-sacrifice-calculator/">car</a> and <a href="/employer-cost-calculator/">employer cost</a> pages with. We test them against sums worked out from the published tax and National Insurance rates.</p>
-<h2>Proposed rates</h2><p>Some April 2027 rates are government proposals. We mark them as proposed until they are final.</p>
+<h2>When we update</h2><p>Most rates change in April, so that is when every calculator is updated. We also change a page when a rule or an NHS pay scale changes during the year. Each page shows when its figures were last checked and when the page was last changed.</p>
+<h2>Corrections</h2><p>If we find a mistake that could change your result or what you decide, we fix it and list it here.</p>
+<ul><li><strong>2 January 2027, <a href="/pension-contribution-calculator/">pension contribution calculator</a>:</strong> the page said low earners in some workplace pensions get no tax relief. They may be able to get a payment from HMRC instead. We corrected the page and the note in the calculator.</li></ul>
+${cfg.contactEmail ? '<p>To report a mistake, use the <a href="/contact/">contact page</a>.</p>\n' : ''}<h2>Proposed rates</h2><p>Some April 2027 rates are government proposals. We mark them as proposed until they are final.</p>
 <h2>What the results leave out</h2><p>Most results are before tax, unless the page says take-home pay. They show the legal minimum, not extra pay in your contract. They cannot decide a dispute. If your employer’s figure is different, ask them to show how they worked it out.</p></article></div>`,
+}));
+
+write('about', layout({
+  slug: 'about', title: `About ${cfg.name}: Who Runs It and Why`,
+  description: `Who runs ${cfg.name}, how the site is paid for, where its figures come from, and what it cannot do for you.`,
+  schema: [{ ...webPage('about', `About ${cfg.name}`), '@type': 'AboutPage', mainEntity: { '@id': publisher['@id'] } }, organization, crumb('about', `About ${cfg.name}`)],
+  main: `${head(`About ${cfg.name}`, 'Free calculators that show what you should be paid, and how the sum was done.')}<div class="wrap"><article class="copy solo">
+<h2>Why this site exists</h2><p>UK pay rules are public, but they are spread over many pages and change every year. ${cfg.name} puts one rule on each page, does the sum for you and links to the official page it came from, so you can check it yourself.</p>
+<h2>Who runs it</h2><p>${cfg.name} is run by one independent web developer. It is not part of the government, the NHS, a trade union or a payroll company. We are not accountants, solicitors or financial advisers. That is why every calculator links to its sources and is tested before it goes live.</p>
+<h2>How we work</h2><ul><li>Rates and rules come from official pages, such as GOV.UK and NHS Employers.</li><li>Automatic tests run before every change. If one fails, the change is not published.</li><li>Each page shows when its figures were last checked.</li><li>We list <a href="/how-we-check/#s-corrections">corrections</a> in public.</li></ul>
+<p>Read more about <a href="/how-we-check/">how we check the figures</a>.</p>
+<h2>How it is paid for</h2><p>The site is free and you do not need an account. It has no adverts, and nobody pays us to link to them or to change a figure. If we add adverts later, we will say so here and on the <a href="/privacy/">privacy page</a>.</p>
+<h2>What we cannot do</h2><p>Results are estimates. They cannot take account of everything in your contract, and they are not legal, tax or financial advice. For free help with a problem at work, contact <a href="https://www.acas.org.uk/contact">Acas</a>, or the <a href="https://www.lra.org.uk/">Labour Relations Agency</a> in Northern Ireland. For help with pensions, try <a href="https://www.moneyhelper.org.uk/">MoneyHelper</a>.</p>
+${cfg.contactEmail ? '<h2>Contact</h2><p>Questions and corrections are welcome on the <a href="/contact/">contact page</a>.</p>' : ''}</article></div>`,
 }));
 
 write('privacy', layout({
