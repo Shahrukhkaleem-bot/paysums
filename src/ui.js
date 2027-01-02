@@ -315,6 +315,7 @@ export const calculators = {
     const r = nhsPay({ ...v, ...extra, hours, years: Number(v.years), pension: v.pension === 'yes' });
     const each = (n) => `${gbp(n / 12)} a month`;
     const notes = [];
+    if (v.nation === 'scotland') notes.push('This uses Scottish Income Tax, which you pay if you live in Scotland. If you live in another part of the UK, your tax will be different.');
     if (v.nation === 'ni') notes.push('Northern Ireland has not had its 2026 to 2027 pay rise yet. This uses the scale from 1 April 2025, which is still being paid.');
     if (r.toppedUp) notes.push(`The scale says ${gbp0(r.scaleSalary)}, which is below the minimum wage for people aged 21 and over. This uses the minimum wage of ${gbp(RATES.minimumWage21.april2026)} an hour.`);
     if (v.pension === 'no') notes.push('Without the pension you also lose the money your employer pays into it, which is worth far more than what you pay.');

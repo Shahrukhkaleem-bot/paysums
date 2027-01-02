@@ -474,3 +474,19 @@ test('NHS band 8a: the pension rate moves at 67,669, which Inner London pay cros
   assert.deepEqual([0, 2, 5].map((years) => nhsPay({ band: '8a', years, zone: 'outer' }).pensionRate), [10.7, 10.7, 12.5]);
   assert.deepEqual([nhsPensionRate('england', 67668), nhsPensionRate('england', 67669)], [10.7, 12.5]);
 });
+test('NHS band 8a in Scotland: two pay points and Scottish Income Tax, worked by hand', () => {
+  assert.deepEqual(NHS_PAY.scotland['8a'], [[0, 65125], [5, 70303]]);
+  // 65,125 less 11.6% = 57,570.50. Slices: 3,967 at 19%, 12,989 at 20%, 14,136 at 21% and 13,908.50 at 42%.
+  const r = nhsPay({ nation: 'scotland', band: '8a' });
+  assert.deepEqual([r.pensionRate, r.pensionPaid, r.tax, r.ni, r.takeHome], [11.6, 7554.5, 12161.66, 3313.1, 42095.74]);
+  // 70,303 less 8,155.15 = 62,147.85, so 18,485.85 is taxed at 42%.
+  const top = nhsPay({ nation: 'scotland', band: '8a', years: 5 });
+  assert.deepEqual([top.tax, top.ni, top.takeHome], [14084.15, 3416.66, 44647.04]);
+  for (const [edge, pence] of [[16537, 20], [29526, 21], [43662, 42], [75000, 45]]) assert.equal(Math.round((incomeTax(edge + 1, 'scotland') - incomeTax(edge, 'scotland')) * 100), pence);
+});
+test('NHS band 8a: the figures quoted for Inner London and for tax as a share of salary', () => {
+  const [a, b] = [0, 2].map((years) => nhsPay({ band: '8a', years, zone: 'inner' }));
+  assert.deepEqual([b.gross - a.gross, Math.round(b.takeHome - a.takeHome)], [2889, 743]);
+  const r = nhsPay({ band: '8a' });
+  assert.equal(((r.tax / r.gross) * 100).toFixed(1), '13.9');
+});
