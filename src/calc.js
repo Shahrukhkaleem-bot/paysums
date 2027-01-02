@@ -429,7 +429,7 @@ export function nhsCar({ nation = 'england', band = '5', years = 0, hours, type 
 // --- NHS contractual sick pay: handbook sections 12 and 14 ---
 // [completed years of reckonable service, months on full pay, months on half pay]
 export const NHS_SICK_SCALE = [[0, 1, 2], [1, 2, 2], [2, 4, 4], [3, 5, 5], [5, 6, 6]];
-const SSP_LIMIT = 196; // 28 weeks in calendar days
+const MON_FRI = [1, 2, 3, 4, 5];
 
 export function addMonths(iso, n) {
   const d = toDate(iso);
@@ -456,7 +456,7 @@ export function nhsSickWindow(start) {
 }
 
 // earlier: [{ from, to, paid: 'full' | 'half' | 'none' | 'excluded' }]. Only paid sickness that is not excluded is deducted.
-export function nhsSickUsed(start, earlier) {
+export function nhsSickUsed(start, earlier, pattern = MON_FRI) {
   const w = nhsSickWindow(start);
   const used = { full: 0, half: 0 };
   let ignored = 0;
@@ -468,58 +468,74 @@ export function nhsSickUsed(start, earlier) {
   }
   // Statutory Sick Pay links spells that are 8 weeks or less apart, whatever the NHS scheme does with them.
   let sspUsed = 0;
+  let linkedFrom = null;
   let next = start;
   for (const p of [...earlier].sort((a, b) => (a.from < b.from ? 1 : -1))) {
     if (daysBetween(p.to, next) - 1 > 56) break;
-    sspUsed += daysBetween(p.from, p.to) + 1;
+    for (let d = p.from; d <= p.to; d = addDays(d, 1)) if (pattern.includes(weekday(d))) sspUsed++;
+    linkedFrom = p.from;
     next = p.from;
   }
-  return { ...used, ignored, sspUsed: Math.min(SSP_LIMIT, sspUsed), window: w };
+  return { ...used, ignored, sspUsed: Math.min(28 * pattern.length, sspUsed), linkedFrom, window: w };
 }
 
 const daysInMonth = (iso) => Number(addDays(addMonths(iso.slice(0, 8) + '01', 1), -1).slice(8));
 
 // basic is pay a year for the contracted hours, with any London supplement. extras is regular extra pay a month.
-export function nhsSick({ nation = 'england', years, start, end, basic, extras = 0, workInjury = false, usedFull = 0, usedHalf = 0, sspUsed = 0 }) {
+// pattern holds the normal working days, which Statutory Sick Pay is paid for. sspUsed counts days already paid in linked sickness.
+export function nhsSick({ nation = 'england', years, start, end, basic, extras = 0, workInjury = false, usedFull = 0, usedHalf = 0, sspUsed = 0, pattern = MON_FRI }) {
   const [, fullMonths, halfMonths] = NHS_SICK_SCALE.filter(([from]) => years >= from).pop();
   // Months become calendar days by date, then days already used come off each part.
-  const fullDays = Math.max(0, daysBetween(start, addMonths(start, fullMonths)) - usedFull);
+  const fullEntitled = daysBetween(start, addMonths(start, fullMonths));
+  const fullDays = Math.max(0, fullEntitled - usedFull);
   const halfStart = addDays(start, fullDays);
   const halfDays = Math.max(0, daysBetween(halfStart, addMonths(halfStart, halfMonths)) - usedHalf);
   const nilStart = addDays(halfStart, halfDays);
   const extrasFrom = workInjury || nation === 'scotland' || nation === 'ni' ? start : nation === 'wales' ? addDays(start, 7) : null;
-  const sum = { full: 0, half: 0, ssp: 0 };
-  const days = { full: 0, half: 0, ssp: 0, none: 0 };
-  let statutory = 0;
-  let sspLeft = SSP_LIMIT - sspUsed;
-  let proposed = false;
-  let capped = false;
+
+  // The day the 28 weeks of Statutory Sick Pay run out if the sickness goes on.
+  let sspEnd = null;
+  for (let d = start, left = 28 * pattern.length - sspUsed; left > 0; d = addDays(d, 1)) if (pattern.includes(weekday(d))) { left--; sspEnd = d; }
+  const sspTo = (to) => ssp({ start, end: to, pattern, pay: basic + extras * 12, period: 'year', daysAlreadyPaid: sspUsed });
+
+  // Split the absence into runs of days in the same calendar month and the same part of the scheme.
+  const runs = [];
   for (let d = start; d <= end; d = addDays(d, 1)) {
-    const inMonth = daysInMonth(d);
-    const extra = extrasFrom && d >= extrasFrom ? extras : 0;
-    const full = (basic / 12 + extra) / inMonth;
-    const row = latest(RATES.ssp, d);
-    // Average weekly earnings count all pay, so extras are always in here.
-    const sspDay = sspLeft > 0 ? Math.min((((basic + extras * 12) / 52) * 0.8), row.rate) / 7 : 0;
-    if (sspLeft > 0) sspLeft--;
-    if (sspDay && row.proposed) proposed = true;
-    const part = d < halfStart ? 'full' : d < nilStart ? 'half' : sspDay ? 'ssp' : 'none';
-    days[part]++;
-    if (part === 'none') continue;
-    // Half pay and Statutory Sick Pay together can never be more than full pay (14.6, or 14.5).
-    if (part === 'half' && full / 2 + sspDay > full) capped = true;
-    const paid = part === 'full' ? full : part === 'half' ? Math.min(full, full / 2 + sspDay) : sspDay;
-    sum[part] += paid;
-    statutory += Math.min(sspDay, paid);
+    const part = d < halfStart ? 'full' : d < nilStart ? 'half' : sspEnd && d <= sspEnd ? 'ssp' : 'none';
+    const pay = (basic / 12 + (extrasFrom && d >= extrasFrom ? extras : 0)) / daysInMonth(d);
+    const last = runs.at(-1);
+    if (last && last.part === part && last.to.slice(0, 7) === d.slice(0, 7)) Object.assign(last, { to: d, pay: last.pay + pay, days: last.days + 1 });
+    else runs.push({ part, to: d, pay, days: 1 });
+  }
+  const sum = { full: 0, half: 0, ssp: 0, none: 0 };
+  const days = { full: 0, half: 0, ssp: 0, none: 0 };
+  let paidSsp = 0;
+  let capped = false;
+  for (const r of runs) {
+    const total = sspTo(r.to).total;
+    const statutory = total - paidSsp;
+    paidSsp = total;
+    days[r.part] += r.days;
+    // Half pay and Statutory Sick Pay together can never be more than full pay (14.6, or 14.5). Nobody gets less than the statutory amount.
+    if (r.part === 'half' && r.pay / 2 + statutory > r.pay) capped = true;
+    const nhs = r.part === 'full' ? r.pay : r.part === 'half' ? Math.min(r.pay, r.pay / 2 + statutory) : 0;
+    sum[r.part] += Math.max(nhs, statutory);
   }
   for (const k in sum) sum[k] = round(sum[k], 2);
   const total = round(sum.full + sum.half + sum.ssp, 2);
-  statutory = Math.min(total, round(statutory, 2));
+  const all = sspTo(end);
   return {
-    fullMonths, halfMonths, fullDays, halfDays, halfStart, nilStart, days, sum, total,
-    statutory, contractual: round(total - statutory, 2), proposed, capped, extrasFrom,
+    fullMonths, halfMonths, fullEntitled, fullDays, halfDays, halfStart, nilStart, days, sum, total,
+    statutory: all.total, contractual: round(total - all.total, 2), proposed: all.proposed, capped, extrasFrom, sspEnd,
+    sspWeekly: all.weeklyRate, sspFromEarnings: all.usesEarnings,
     fullEnd: addDays(halfStart, -1), halfEnd: addDays(nilStart, -1),
-    sspEnd: sspUsed >= SSP_LIMIT ? null : addDays(start, SSP_LIMIT - sspUsed - 1),
-    monthFull: round(basic / 12 + (extrasFrom ? extras : 0), 2),
   };
 }
+
+// The handbook deducts past paid sickness as one total and does not say which part it comes off.
+// This is the other reading: take every day off full pay first, then off half pay.
+export const nhsSickFullFirst = (input, fullEntitled) => {
+  const used = (input.usedFull || 0) + (input.usedHalf || 0);
+  const usedFull = Math.min(used, fullEntitled);
+  return nhsSick({ ...input, usedFull, usedHalf: used - usedFull });
+};

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nhsCar, nhsSick, nhsSickUsed, nhsSickWindow, nhsReckonable, addMonths, redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity, incomeTax, employeeNi, employerNi, loanRepayment, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS, nhsPay, nhsHourly, nhsPensionRate, NHS_PAY } from '../src/calc.js';
+import { nhsCar, nhsSick, nhsSickFullFirst, nhsSickUsed, nhsSickWindow, nhsReckonable, addMonths, redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity, incomeTax, employeeNi, employerNi, loanRepayment, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS, nhsPay, nhsHourly, nhsPensionRate, NHS_PAY } from '../src/calc.js';
 
 // Expected values marked (gov) come from the tests in GOV.UK's own open source calculators.
 test('redundancy matches the GOV.UK test cases (gov)', () => {
@@ -354,14 +354,14 @@ test('NHS sick pay: amounts, and SSP kept apart from NHS sick pay', () => {
   // £36,000 a year is £3,000 a month. First year: full pay 11 Jan to 10 Feb, half pay 11 Feb to 10 Apr.
   const r = nhsSick({ ...S, years: 0 });
   assert.equal(r.sum.full, 3103.69); // 3000 x 21/31 + 3000 x 10/28
-  // 1500 x (18/28 + 1 + 10/30) = 2964.29, plus SSP: 54 days at 123.25/7 and 5 days at 127.55/7
-  assert.equal(r.sum.half, 4006.18);
-  // SSP alone from 11 April to 25 July, the end of 28 weeks: 106 days at 127.55/7
-  assert.deepEqual([r.sspEnd, r.days.ssp, r.sum.ssp, r.days.none], ['2027-07-25', 106, 1931.47, 6]);
-  assert.equal(r.total, 9041.34);
-  // 85 days at 123.25/7 and 111 days at 127.55/7
-  assert.equal(r.statutory, 3519.19);
-  assert.equal(r.contractual, 5522.15);
+  // 1500 x (18/28 + 1 + 10/30) = 2964.29, plus SSP for working days: 38 at 24.65 and 4 at 25.51
+  assert.equal(r.sum.half, 4003.03);
+  // SSP alone from 11 April to Friday 23 July, the end of 28 weeks: 15 weeks at 127.55
+  assert.deepEqual([r.sspEnd, r.days.ssp, r.sum.ssp, r.days.none], ['2027-07-23', 104, 1913.25, 8]);
+  assert.equal(r.total, 9019.97);
+  // 61 working days at 24.65 and 79 at 25.51
+  assert.equal(r.statutory, 3518.94);
+  assert.equal(r.contractual, 5501.03);
   assert.equal(r.proposed, true);
   // Full pay already contains SSP, so a full month is never more than normal pay.
   assert.equal(nhsSick({ ...S, start: '2026-06-01', end: '2026-06-30', years: 5 }).total, 3000);
@@ -372,18 +372,18 @@ test('NHS sick pay: half pay plus SSP never passes full pay', () => {
   const r = nhsSick({ ...low, basic: 6000 });
   assert.deepEqual([r.total, r.capped], [500, true]);
   const high = nhsSick({ ...low, basic: 36000 });
-  assert.deepEqual([high.total, high.capped], [2028.21, false]); // 1500 + 30 x 123.25/7
+  assert.deepEqual([high.total, high.capped], [2042.3, false]); // 1500 + 22 x 24.65
   for (let basic = 1000; basic <= 60000; basic += 500) assert.ok(nhsSick({ ...low, basic }).total <= basic / 12 + 0.005, `${basic}`);
 });
 test('NHS sick pay: SSP stops after 28 weeks, counting linked sickness', () => {
   const r = nhsSick({ years: 5, start: '2026-06-01', end: '2027-05-31', basic: 36000 });
-  assert.equal(r.sspEnd, '2026-12-13');
+  assert.equal(r.sspEnd, '2026-12-11');
   const late = nhsSick({ years: 5, start: '2026-06-01', end: '2027-04-30', basic: 36000 }).sum.half - nhsSick({ years: 5, start: '2026-06-01', end: '2027-03-31', basic: 36000 }).sum.half;
   assert.equal(Math.round(late * 100) / 100, 1500); // half pay only
   const link = (to) => nhsSickUsed('2027-01-11', [{ from: '2026-10-01', to, paid: 'excluded' }]).sspUsed;
-  assert.equal(link('2026-11-15'), 46); // 56 days between: linked
+  assert.equal(link('2026-11-15'), 32); // 56 days between: linked
   assert.equal(link('2026-11-14'), 0); // 57 days between: not linked
-  assert.equal(nhsSick({ ...S, years: 0, sspUsed: 196 }).statutory, 0);
+  assert.equal(nhsSick({ ...S, years: 0, sspUsed: 140 }).statutory, 0);
 });
 test('NHS sick pay: extras in each nation, and work injuries', () => {
   const week2 = { years: 5, start: '2026-06-01', end: '2026-06-30', basic: 36000, extras: 300 };
@@ -394,4 +394,50 @@ test('NHS sick pay: extras in each nation, and work injuries', () => {
   assert.equal(total({ nation: 'wales' }), 3230); // 23 of 30 days
   assert.equal(total({ nation: 'england', workInjury: true }), 3300);
   assert.equal(total({ nation: 'wales', workInjury: true }), 3300);
+});
+
+// HMRC, "Work out your employee's Statutory Sick Pay manually", examples 1 to 4. In the NHS calculator, all NHS sick pay is used up, so only SSP is left.
+test('SSP: all four HMRC worked examples, in both sick pay calculators', () => {
+  for (const [awe, n, days, want] of [[185, 5, 3, 73.95], [185, 6, 4, 82.17], [145, 4, 2, 58], [145, 5, 3, 69.6]]) {
+    const pattern = [1, 2, 3, 4, 5, 6].slice(0, n);
+    const when = { start: '2026-06-01', end: `2026-06-0${days}`, pattern };
+    assert.equal(ssp({ ...when, pay: awe }).total, want);
+    assert.equal(nhsSick({ ...when, years: 0, basic: awe * 52, usedFull: 366, usedHalf: 366 }).total, want);
+  }
+  // Example 2 rounds the daily rate first and says 82.16. HMRC's own 2026 to 2027 rate table says 82.17 for the same case. We follow the table.
+  assert.equal(Math.round(4 * 20.54 * 100) / 100, 82.16);
+});
+test('NHS sick pay: linked sickness shares one 28-week limit', () => {
+  const spell = (from, to) => ({ from, to, paid: 'full' });
+  const used = (...list) => nhsSickUsed('2027-01-11', list).sspUsed;
+  assert.equal(used(spell('2026-11-02', '2026-11-15')), 10); // gap of 56 days
+  assert.equal(used(spell('2026-11-01', '2026-11-14')), 0); // gap of 57 days
+  // A chain: each gap is 56 days, so all three are one period. Break the last link and only the near one counts.
+  assert.equal(used(spell('2026-11-09', '2026-11-15'), spell('2026-09-07', '2026-09-13')), 10);
+  assert.equal(used(spell('2026-11-09', '2026-11-15'), spell('2026-09-06', '2026-09-12')), 5);
+  // 130 of 140 days used: 2 more weeks. All 140 used: none. Three-day weeks have 84 days.
+  const left = (sspUsed, pattern = [1, 2, 3, 4, 5]) => nhsSick({ ...S, end: '2027-03-31', years: 5, usedFull: 366, usedHalf: 366, sspUsed, pattern });
+  assert.deepEqual([left(130).total, left(130).sspEnd], [246.5, '2027-01-22']);
+  assert.deepEqual([left(140).total, left(140).sspEnd], [0, null]);
+  assert.deepEqual([left(81, [1, 2, 3]).total, left(81, [1, 2, 3]).sspEnd], [123.25, '2027-01-13']);
+  assert.equal(nhsSickUsed('2027-01-11', [spell('2026-01-01', '2026-12-31')]).sspUsed, 140);
+});
+test('NHS sick pay: SSP is the same as in the Statutory Sick Pay calculator', () => {
+  for (const pattern of [[1, 2, 3, 4, 5], [1, 2, 3], [6, 0], [0, 1, 2, 3, 4, 5, 6]]) for (const end of ['2027-01-11', '2027-02-17', '2027-04-08', '2027-12-31']) {
+    assert.equal(nhsSick({ ...S, years: 1, end, pattern }).statutory, ssp({ start: S.start, end, pattern, pay: 36000, period: 'year' }).total);
+  }
+});
+test('NHS sick pay: the other way to take off earlier sickness', () => {
+  // 5 years from 11 January: 181 days of full pay. 30 half-pay days used.
+  const input = { ...S, years: 5, usedFull: 0, usedHalf: 30 };
+  const ours = nhsSick(input);
+  const other = nhsSickFullFirst(input, ours.fullEntitled);
+  assert.deepEqual([ours.fullDays, ours.halfDays], [181, 154]);
+  assert.deepEqual([other.fullDays, other.fullEnd], [151, '2027-06-10']);
+  // Nothing differs when only full pay was used and some is left.
+  const plain = { ...S, years: 5, usedFull: 21 };
+  assert.deepEqual(nhsSickFullFirst(plain, 181), nhsSick(plain));
+  // Full pay used beyond the entitlement goes on to half pay in the other reading.
+  const over = { ...S, years: 0, usedFull: 41 };
+  assert.deepEqual([nhsSick(over).halfDays, nhsSickFullFirst(over, 31).halfDays], [59, 49]);
 });

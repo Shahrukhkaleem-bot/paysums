@@ -70,6 +70,7 @@ Object.assign(src, {
   niPen: ['https://hscpensions.hscni.net/hsc-pension-scheme/hsc-pension-members-section/membership-contributions-pay/', 'HSC pension rates in Northern Ireland'],
   scotBook: ['https://www.msg.scot.nhs.uk/pay/agenda-for-change/agenda-for-change-terms-and-conditions-handbook-master-scottish-copy', 'NHS Scotland copy of the handbook'],
   walesSick: ['https://www.gov.wales/implementation-non-pay-parts-2022-2024-collective-agreement-whc2024017-html', 'Welsh Government: unsocial hours pay after one week of sickness'],
+  sspMan: [GOV + 'guidance/statutory-sick-pay-manually-calculate-your-employees-payments', 'HMRC: working out Statutory Sick Pay by hand'],
   childBen: [GOV + 'child-benefit-tax-charge', 'High Income Child Benefit Charge'],
   penRelief: [GOV + 'tax-on-your-private-pension/pension-tax-relief', 'Tax relief on pension payments'],
 });
@@ -84,6 +85,7 @@ const short = (options) => options.length < 4 && options.every(([, t]) => t.leng
 const select = (name, label, options, chosen) => short(options)
   ? `<fieldset class="seg"><legend>${label}</legend><div>${options.map(([v, t]) => `<label><input type="radio" name="${name}" value="${v}"${v === chosen ? ' checked' : ''}>${t}</label>`).join('')}</div></fieldset>`
   : `<div><label for="${name}">${label}</label><select id="${name}" name="${name}">${options.map(([v, t]) => `<option value="${v}"${v === chosen ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+const workDays = (hint = '') => `<fieldset><legend>Days you normally work${hint && `<span class="hint">${hint}</span>`}</legend><div class="days">${[['Mon', 1], ['Tue', 2], ['Wed', 3], ['Thu', 4], ['Fri', 5], ['Sat', 6], ['Sun', 0]].map(([t, v]) => `<label><input type="checkbox" name="pattern" value="${v}"${v >= 1 && v <= 5 ? ' checked' : ''}> ${t}</label>`).join('')}</div></fieldset>`;
 const period = (chosen) => select('period', 'That pay is per', [['week', 'Week'], ['month', 'Month'], ['year', 'Year']], chosen);
 const table = (caption, head, rows, cls = '') =>
   `<div class="scroll" tabindex="0" role="region" aria-label="${caption}"><table${cls && ` class="${cls}"`}><caption>${caption}</caption><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => (i ? `<td>${c}</td>` : `<th scope="row">${c}</th>`)).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -284,7 +286,7 @@ ${table('Minimum paid holiday a year', ['Days worked a week', 'Holiday days'], [
     example: { pay: 480, period: 'week', start: '2027-01-11', end: '2027-01-20', pattern: [1, 2, 3, 4, 5], daysAlreadyPaid: 0 },
     form: `<div class="pair">${num('pay', 'Average pay before tax', 480)}${period('week')}</div>
 <div class="pair">${date('start', 'First day off sick', '2027-01-11')}${date('end', 'Last day off sick', '2027-01-20')}</div>
-<fieldset><legend>Days you normally work</legend><div class="days">${[['Mon', 1], ['Tue', 2], ['Wed', 3], ['Thu', 4], ['Fri', 5], ['Sat', 6], ['Sun', 0]].map(([t, v]) => `<label><input type="checkbox" name="pattern" value="${v}"${v >= 1 && v <= 5 ? ' checked' : ''}> ${t}</label>`).join('')}</div></fieldset>
+${workDays()}
 ${num('daysAlreadyPaid', 'Sick pay days already paid', 0, 'Only count earlier sickness that ended 8 weeks or less before this one.')}`,
     button: 'Work out my sick pay',
     body: `<h2>How much is Statutory Sick Pay?</h2>
@@ -956,9 +958,10 @@ ${table('How many 11.5-hour shifts your leave covers, England, with 8 bank holid
     summary: 'Full pay, half pay and the dates they end, for Agenda for Change staff.',
     lead: 'See when your full pay and half pay end, and what you are paid before tax. It takes off sick pay you had in the last 12 months.',
     calc: 'nhsSick',
-    example: { nation: 'england', start: '2027-01-11', end: '2027-07-31', serviceBy: 'known', service: '2', before: 'none', band: '5', years: '2', time: 'full', zone: 'none', extras: 0, injury: 'no' },
+    example: { nation: 'england', start: '2027-01-11', end: '2027-07-31', serviceBy: 'known', service: '2', before: 'none', band: '5', years: '2', time: 'full', zone: 'none', extras: 0, injury: 'no', pattern: [1, 2, 3, 4, 5] },
     form: `<div class="pair">${date('start', 'First day off sick', '2027-01-11')}${date('end', 'Last day, or your best guess', '2027-07-31')}</div>
 ${select('nation', 'Where you work', NATIONS.map(([t, v]) => [v, t]), 'england')}
+${workDays('Statutory Sick Pay is paid for these days. If your shifts change, tick the number of days you usually work in a week.')}
 <div class="pair">${select('serviceBy', 'Your NHS service', [['known', 'I know the total'], ['dates', 'Use my dates']], 'known')}<div data-when="serviceBy:known">${select('service', 'On your first sick day', [['0', 'Under 1 year'], ['1', '1 full year'], ['2', '2 full years'], ['3', '3 or 4 full years'], ['5', '5 full years or more']], '2')}</div></div>
 <p class="hint" data-when="serviceBy:known">Count all NHS employers, not just this one. Leave out service before a break of more than 12 months.</p>
 <div data-when="serviceBy:dates" hidden>${date('jobStart', 'This job started', '', 'If you moved straight from another NHS employer, use the date you joined that one.')}</div>
@@ -969,7 +972,7 @@ ${select('before', 'Other sickness in the 12 months before', [['none', 'None'], 
 ${[1, 2, 3].map((n) => `<div class="pair" data-when="before:dates" hidden>${date('from' + n, `Period ${n}: first day`, '')}${date('to' + n, `Period ${n}: last day`, '')}</div>
 <div data-when="before:dates" hidden>${select('paid' + n, `Period ${n}: how it was paid`, [['full', 'Full pay'], ['half', 'Half pay'], ['none', 'No NHS sick pay (not counted)'], ['excluded', 'Work injury or illness (not counted)'], ['excluded2', 'Injury from a violent crime linked to work (not counted)']], 'full')}</div>`).join('\n')}
 <div class="pair" data-when="before:totals" hidden>${num('usedFull', 'Days on full pay', 0, 'Count weekends')}${num('usedHalf', 'Days on half pay', 0, 'Count weekends')}</div>
-<div data-when="before:totals" hidden>${num('sspDays', 'Of these, days that link for Statutory Sick Pay', 0, 'Only count sickness that ended 8 weeks or less before this one.')}</div>
+<div data-when="before:totals" hidden>${num('sspDays', 'Statutory Sick Pay days already used', 0, 'Count working days only, and only sickness that ended 8 weeks or less before this one.')}</div>
 <div class="pair">${select('band', 'Pay band', [...NHS_BANDS.map((b) => [b, 'Band ' + b]), ['own', 'Type my own pay']], '5')}<div data-when="band:${NHS_BANDS.join(',')}">${select('years', 'Full years in this band', [['0', 'Under 2'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5 or more']], '2')}</div></div>
 <div data-when="band:own" hidden>${num('salary', 'Yearly pay before tax', 33487, 'For your own hours, with any London supplement. Leave out unsocial hours pay.')}</div>
 <div class="group" data-when="band:${NHS_BANDS.join(',')}">${select('time', 'Working hours', [['full', 'Full time'], ['part', 'Part time']], 'full')}
@@ -1010,15 +1013,16 @@ ${table('What full pay means when you are sick', ['Nation', 'Regular unsocial ho
 <h2>Worked example: 2 years of service</h2>
 <p>You are a full-time band 5 nurse in England, paid ${gbp0(exSickPay.basic)} a year, with 2 full years of service. You are off from 11 January to 31 July 2027 and had no other sickness. You are in your third year, so you get 4 months of each.</p>
 ${table('Pay before tax, 11 January to 31 July 2027', ['Part', 'Dates', 'Amount'], [['Full pay', `11 January to ${day(exSick.fullEnd)}`, gbp(exSick.sum.full)], ['Half pay plus SSP', `${day(exSick.halfStart)} to 31 July 2027`, gbp(exSick.sum.half)], ['Total', `${exSick.days.full + exSick.days.half} days`, gbp(exSick.total)]])}
-<p>SSP lasts 28 weeks, to ${day(exSick.sspEnd)}, so the last few days are half pay only. Of the total, ${gbp(exSick.statutory)} is SSP and ${gbp(exSick.contractual)} is NHS sick pay.</p>
+<p>SSP lasts 28 weeks, to ${day(exSick.sspEnd)}, so the last week is half pay only. Of the total, ${gbp(exSick.statutory)} is SSP and ${gbp(exSick.contractual)} is NHS sick pay.</p>
 <h2>What happens when sick pay runs out</h2>
 <p>Your employer can choose to extend full or half pay, for example if you are expected back soon. If you have been off for 12 months in a row, half pay should restart when your employer is late holding the final review meeting. It is not backdated.</p>
 <p>Employers can end your job before your sick pay has run out, after looking at other options and following their policy. If this could happen to you, speak to your union or <a href="https://www.acas.org.uk/contact">Acas</a>, or the <a href="https://www.lra.org.uk/">Labour Relations Agency</a> in Northern Ireland.</p>
 <p>If your work caused the sickness, ask about injury allowance. It can top up reduced pay to 85% for up to 12 months.</p>
 <h2>How we work it out, and what is left out</h2>
-<ul><li><strong>Months are an estimate.</strong> The handbook gives months, not days. We count calendar months from your first sick day, then take off earlier sick days one for one, weekends included. Your payroll team may use working days or hours.</li><li>Pay for a day is your monthly pay ÷ the days in that month. SSP for a day is the weekly rate ÷ 7.</li><li>Earlier days on full pay come off full pay, and days on half pay come off half pay.</li><li>Your pay stays at today’s rate. A pay rise during your absence would change it.</li><li>All figures are before tax. Tax depends on your pay for the whole year, so we do not guess your take-home pay. Income Tax and National Insurance are taken off sick pay as normal.</li><li>It does not cover injury allowance, compensation from someone else, sport as a job, or money already taken from your pay, such as a lease car.</li></ul>
+<ul><li><strong>Months are an estimate.</strong> The handbook gives months, not days. We count calendar months from your first sick day, then take off earlier sick days one for one, weekends included. Your payroll team may use working days or hours.</li><li><strong>Earlier sickness is an assumption too.</strong> We take days on full pay off full pay, and days on half pay off half pay. The handbook only says to take paid sickness off your entitlement. If taking it all off full pay first would change your result, we show that figure as well.</li><li>NHS pay for a day is your monthly pay ÷ the days in that month.</li><li>SSP is the weekly rate ÷ the days you normally work, as HMRC sets out. You get it only for days you would have worked. Sickness 8 weeks (56 days) or less apart is linked and shares the same 28 weeks.</li><li>We use your yearly pay ÷ 52 as your average weekly pay. HMRC uses what you were paid in about the last 8 weeks.</li><li>We check the full pay limit for each calendar month.</li><li>Your pay stays at today’s rate. A pay rise during your absence would change it.</li><li>All figures are before tax. Tax depends on your pay for the whole year, so we do not guess your take-home pay. Income Tax and National Insurance are taken off sick pay as normal.</li><li>It does not cover injury allowance, compensation from someone else, sport as a job, or money already taken from your pay, such as a lease car.</li></ul>
+${table('Rates this page uses', ['Rate', 'Period', 'Status'], [['SSP £123.25 a week', '6 April 2026 to 5 April 2027', 'Final'], ['SSP £127.55 a week', 'From 6 April 2027', 'Proposed, not final'], ['NHS pay in England, Scotland and Wales', '2026 to 2027', 'Published'], ['NHS pay in Northern Ireland', '2025 to 2026', 'Older scale. The 2026 to 2027 one is not published.']])}
 <p>Sickness meetings, stages and triggers are not part of sick pay. Each employer has its own policy for those, and Scotland and Wales have national ones. Ask HR for yours.</p>`,
-    sources: ['nhs', 'scotBook', 'walesSick', 'ssp', 'sspe', 'rates', 'next', 'nhsScale', 'scotScale', 'walesScale', 'niScale'],
+    sources: ['nhs', 'scotBook', 'walesSick', 'ssp', 'sspMan', 'sspe', 'rates', 'next', 'nhsScale', 'scotScale', 'walesScale', 'niScale'],
   },
   {
     slug: 'nhs-redundancy-calculator',

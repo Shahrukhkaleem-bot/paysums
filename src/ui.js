@@ -1,5 +1,5 @@
 import {
-  nhsCar, nhsSick, nhsReckonable, nhsSickUsed, nhsSickWindow,
+  nhsCar, nhsSick, nhsSickFullFirst, nhsReckonable, nhsSickUsed, nhsSickWindow,
   RATES, NHS, toDate, validIso, addDays, redundancy, proRata, ssp, maternity,
   holiday, irregularHoliday, inLeaveYear, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice,
   pensionContribution, employerCost, carSacrifice, nhsPay,
@@ -337,6 +337,7 @@ export const calculators = {
     if (v.start < RATES.ssp[0].from || v.start > '2028-03-31') return fail('start', 'Enter a first day from 6 April 2026 to 31 March 2028.');
     if (!validIso(v.end) || v.end < v.start) return fail('end', 'Enter a last day that is on or after the first day.');
     if (v.end > addDays(v.start, 730)) return fail('end', 'Enter an absence of 2 years or less.');
+    if (!v.pattern.length) return fail('pattern', 'Tick at least one normal working day.');
     const notes = [];
 
     let years = Number(v.service);
@@ -362,7 +363,8 @@ export const calculators = {
     if (v.before === 'totals') {
       for (const k of ['usedFull', 'usedHalf']) if (!(v[k] >= 0 && v[k] <= 366 && Number.isInteger(v[k]))) return fail(k, 'Enter whole days from 0 to 366.');
       if (v.usedFull + v.usedHalf > 366) return fail('usedFull', 'These add up to more than 12 months. Check both numbers.');
-      if (!(v.sspDays >= 0 && v.sspDays <= 196 && Number.isInteger(v.sspDays))) return fail('sspDays', 'Enter whole days from 0 to 196.');
+      const most = 28 * v.pattern.length;
+      if (!(v.sspDays >= 0 && v.sspDays <= most && Number.isInteger(v.sspDays))) return fail('sspDays', `Enter whole days from 0 to ${most}, which is 28 weeks of your working days.`);
       used = { ...used, full: v.usedFull, half: v.usedHalf, sspUsed: v.sspDays };
     }
     if (v.before === 'dates') {
@@ -377,7 +379,8 @@ export const calculators = {
         if (list.some((p) => from <= p.to && to >= p.from)) return fail('from' + n, `Period ${n} overlaps another period. Check the dates.`);
         list.push({ from, to, paid: paid === 'excluded2' ? 'excluded' : paid });
       }
-      used = nhsSickUsed(v.start, list);
+      used = nhsSickUsed(v.start, list, v.pattern);
+      if (used.linkedFrom && used.linkedFrom < RATES.ssp[0].from) notes.push('Some linked sickness began before 6 April 2026, when Statutory Sick Pay had different rules. Your employer may count those days differently.');
       if (used.ignored) notes.push(`${plural(used.ignored, 'earlier sick day')} ${used.ignored === 1 ? 'was' : 'were'} not taken off, because they were unpaid, excluded or before ${day(used.window.from)}.`);
     }
 
@@ -389,11 +392,12 @@ export const calculators = {
       if (v.time === 'part' && !(v.hours > 0 && v.hours <= full)) return fail('hours', `Enter your contracted hours, up to ${full} a week.`);
       const p = nhsPay({ nation: v.nation, band: v.band, years: Number(v.years), hours: v.time === 'part' ? v.hours : full, zone: v.zone });
       basic = p.basic + p.london;
-      if (v.nation === 'ni') notes.push('Northern Ireland has not had its 2026 to 2027 pay rise yet. This uses the scale from 1 April 2025, which is still being paid.');
     }
     if (!(v.extras >= 0)) return fail('extras', 'Enter your average extra pay a month, or 0.');
 
-    const r = nhsSick({ nation: v.nation, years, start: v.start, end: v.end, basic, extras: v.extras, workInjury: v.injury === 'yes', usedFull: used.full, usedHalf: used.half, sspUsed: used.sspUsed });
+    const input = { nation: v.nation, years, start: v.start, end: v.end, basic, extras: v.extras, workInjury: v.injury === 'yes', usedFull: used.full, usedHalf: used.half, sspUsed: used.sspUsed, pattern: v.pattern };
+    const r = nhsSick(input);
+    const other = nhsSickFullFirst(input, r.fullEntitled);
     if (v.extras > 0 && r.days.full + r.days.half) {
       if (!r.extrasFrom) notes.push('Your extra pay is not in the full pay or half pay. In England, sick pay normally leaves out unsocial hours pay.');
       else if (r.extrasFrom > v.start) notes.push(`Your extra pay is included from ${day(r.extrasFrom)}. In Wales it is not paid for the first week.`);
@@ -402,11 +406,17 @@ export const calculators = {
     if (used.full > 0 && !r.fullDays) notes.push('You have already used all your full pay for this 12-month period.');
     if (r.capped) notes.push('Half pay plus Statutory Sick Pay came to more than full pay, so it is held at full pay.');
     if (r.days.none) notes.push('Your sick pay runs out during this absence. Ask about Universal Credit or Employment and Support Allowance, and whether your employer will extend your sick pay.');
-    if (r.proposed) notes.push('Days from 6 April 2027 use the proposed Statutory Sick Pay rate of £127.55 a week. Your NHS pay is kept at today’s rate.');
-    else if (v.end >= '2027-04-01') notes.push('Your NHS pay is kept at today’s rate, because April 2027 pay is not known yet.');
-    notes.push('This is an estimate. The handbook gives months and does not say how to turn them into days. We count calendar months and calendar days, and your payroll team may count another way.');
+    if (v.end >= '2027-04-01') notes.push('Your NHS pay is kept at today’s rate, because April 2027 pay is not known yet.');
+    const first = ['<strong>This is an estimate, not a payroll decision.</strong> The handbook gives months and does not say how to turn them into days. We count calendar months and calendar days. Your payroll team may count another way.'];
+    if (used.full + used.half) {
+      const same = other.total === r.total && other.fullEnd === r.fullEnd && other.halfEnd === r.halfEnd;
+      first.push('<strong>Our assumption about earlier sickness:</strong> days on full pay come off full pay, and days on half pay come off half pay. The handbook says to take paid sickness off your entitlement, but not which part it comes off.' + (same ? ' Taking it all off full pay first gives the same result here.'
+        : ` If your employer takes it all off full pay first, ${other.fullDays ? `full pay lasts until ${day(other.fullEnd)}` : 'you have no full pay left'} and the total is ${gbp(other.total)}.`));
+    }
+    if (v.band !== 'own' && v.nation === 'ni') first.push('<strong>Older pay scale:</strong> Northern Ireland has not published its 2026 to 2027 scale. This uses the 2025 to 2026 scale, which is still being paid.');
+    if (r.proposed) first.push('<strong>Proposed rate:</strong> Statutory Sick Pay from 6 April 2027 uses £127.55 a week. This is a government proposal and is not final.');
     const months = (n) => plural(n, 'month');
-    return { html: slip('Gross sick pay for this absence', gbp(r.total), [
+    return { html: slip('Estimated gross sick pay', gbp(r.total), [
       ['Your entitlement before earlier sickness', `${months(r.fullMonths)} full pay, ${months(r.halfMonths)} half pay`],
       ['12 months we looked back over', `${day(used.window.from)} to ${day(used.window.to)}`],
       ['Taken off for earlier sickness', `${plural(used.full, 'day')} full pay, ${plural(used.half, 'day')} half pay`],
@@ -417,7 +427,9 @@ export const calculators = {
       ...(r.days.none ? [[`${plural(r.days.none, 'day')} with no sick pay`, gbp(0)]] : []),
       ['Part that is Statutory Sick Pay', gbp(r.statutory)],
       ['Part that is NHS sick pay', gbp(r.contractual)],
-    ], notes) };
+      ['Statutory Sick Pay rate used', r.sspFromEarnings ? `${gbp(r.sspWeekly)} a week, 80% of your average pay` : `${gbp(r.sspWeekly)} a week${r.proposed ? (v.start >= '2027-04-06' ? ' (proposed)' : ', then £127.55 (proposed)') : ''}`],
+      ...(v.band === 'own' ? [] : [['NHS pay scale used', v.nation === 'ni' ? '2025 to 2026' : '2026 to 2027']]),
+    ], [...first, ...notes, 'Official rules: <a href="https://www.nhsemployers.org/publications/tchandbook">NHS handbook, sections 12 and 14</a> and <a href="https://www.gov.uk/guidance/statutory-sick-pay-manually-calculate-your-employees-payments">HMRC’s Statutory Sick Pay guide</a>.']) };
   },
 
   nhsLeave(v) {
