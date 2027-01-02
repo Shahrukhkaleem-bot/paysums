@@ -50,7 +50,7 @@ const shapes = {
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${shapes[name]}</svg>`;
 const pageIcon = {
   'redundancy-pay-calculator': 'case', 'pro-rata-salary-calculator': 'clock', 'statutory-sick-pay-calculator': 'sick', 'maternity-pay-calculator': 'baby',
-  'holiday-entitlement-calculator': 'sun', 'salary-sacrifice-calculator': 'swap', 'pension-contribution-calculator': 'pot', 'car-salary-sacrifice-calculator': 'car', 'employer-cost-calculator': 'people', 'nhs-pay-calculator': 'wallet', 'nhs-band-5-pay': 'wallet', 'nhs-band-6-pay': 'wallet', 'nhs-band-7-pay': 'wallet', 'nhs-annual-leave-calculator': 'calendar', 'nhs-sick-pay-calculator': 'sick', 'nhs-redundancy-calculator': 'case', 'nhs-maternity-pay-calculator': 'baby', 'nhs-car-salary-sacrifice-calculator': 'car',
+  'holiday-entitlement-calculator': 'sun', 'salary-sacrifice-calculator': 'swap', 'pension-contribution-calculator': 'pot', 'car-salary-sacrifice-calculator': 'car', 'employer-cost-calculator': 'people', 'nhs-pay-calculator': 'wallet', 'nhs-band-5-pay': 'wallet', 'nhs-band-6-pay': 'wallet', 'nhs-band-7-pay': 'wallet', 'nhs-band-8a-pay': 'wallet', 'nhs-annual-leave-calculator': 'calendar', 'nhs-sick-pay-calculator': 'sick', 'nhs-redundancy-calculator': 'case', 'nhs-maternity-pay-calculator': 'baby', 'nhs-car-salary-sacrifice-calculator': 'car',
 };
 const nhs = pages.filter((p) => p.slug.startsWith('nhs-'));
 const general = pages.filter((p) => !nhs.includes(p));
@@ -183,7 +183,7 @@ const words = {
   'redundancy-pay-calculator': 'laid off job loss notice', 'pro-rata-salary-calculator': 'part time term hours fte wage', 'statutory-sick-pay-calculator': 'ssp illness ill sickness',
   'maternity-pay-calculator': 'smp baby pregnant pregnancy parental', 'holiday-entitlement-calculator': 'annual leave days zero hours', 'salary-sacrifice-calculator': 'tax bike cycle pension take home',
   'pension-contribution-calculator': 'auto enrolment workplace', 'car-salary-sacrifice-calculator': 'ev electric lease company', 'employer-cost-calculator': 'staff hire national insurance ni business',
-  'nhs-pay-calculator': 'nurse salary agenda for change take home wage tax', 'nhs-band-5-pay': 'nurse salary wage', 'nhs-band-6-pay': 'nurse sister midwife salary wage', 'nhs-band-7-pay': 'ward manager salary wage',
+  'nhs-pay-calculator': 'nurse salary agenda for change take home wage tax', 'nhs-band-5-pay': 'nurse salary wage', 'nhs-band-6-pay': 'nurse sister midwife salary wage', 'nhs-band-7-pay': 'ward manager salary wage', 'nhs-band-8a-pay': 'matron 8 8b 8c 8d salary wage',
   'nhs-annual-leave-calculator': 'holiday days', 'nhs-sick-pay-calculator': 'sickness ill illness ssp absence half', 'nhs-redundancy-calculator': 'job loss', 'nhs-maternity-pay-calculator': 'baby pregnant smp omp', 'nhs-car-salary-sacrifice-calculator': 'scheme lease ev electric fleet',
 };
 const finder = `{const list=${JSON.stringify(pages.map((p) => [`/${p.slug}/`, p.h1, (p.h1 + ' ' + (words[p.slug] || '')).toLowerCase(), shapes[pageIcon[p.slug]]])).replace(/</g, '\\u003c')},box=document.getElementById('find'),hits=box.form.querySelector('.hits');

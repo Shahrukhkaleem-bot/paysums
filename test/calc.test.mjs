@@ -441,3 +441,36 @@ test('NHS sick pay: the other way to take off earlier sickness', () => {
   const over = { ...S, years: 0, usedFull: 41 };
   assert.deepEqual([nhsSick(over).halfDays, nhsSickFullFirst(over, 31).halfDays], [59, 49]);
 });
+
+test('NHS band 8a: every published 2026 to 2027 pay point, and 2025 to 2026 in Northern Ireland', () => {
+  // [years in band, salary, hourly rate] from NHS Employers, PCS(AFC)2026/1, AfC(W) 02/2026 and HSC (AfC) 06/2025.
+  const scales = {
+    england: [[0, 57528, 29.42], [1, 57528, 29.42], [2, 60417, 30.9], [4, 60417, 30.9], [5, 64750, 33.11]],
+    scotland: [[0, 65125], [2, 65125], [4, 65125], [5, 70303]],
+    wales: [[0, 58379], [2, 61317], [5, 65723]],
+    ni: [[0, 55690, 28.48], [2, 58487, 29.91], [5, 62682, 32.06]],
+  };
+  for (const [nation, rows] of Object.entries(scales)) for (const [years, salary, hourly] of rows) {
+    const r = nhsPay({ nation, band: '8a', years });
+    assert.equal(r.salary, salary, `${nation} ${years}`);
+    if (hourly) assert.equal(r.hourly, hourly, `${nation} ${years}`);
+  }
+});
+test('NHS band 8a: 40% is a marginal rate, worked by hand', () => {
+  // Start: 57,528 less 10.7% pension = 51,372.50. Tax 37,700 x 20% + 1,102.50 x 40%. National Insurance 37,700 x 8% + 7,258 x 2%.
+  const r = nhsPay({ band: '8a' });
+  assert.deepEqual([r.pensionRate, r.pensionPaid, r.tax, r.ni, r.takeHome], [10.7, 6155.5, 7981, 3161.16, 40230.34]);
+  // Top: 64,750 less 6,928.25 = 57,821.75, so 7,551.75 is taxed at 40%.
+  const top = nhsPay({ band: '8a', years: 5 });
+  assert.deepEqual([top.pensionPaid, top.tax, top.ni, top.takeHome], [6928.25, 10560.7, 3305.6, 43955.45]);
+  // One more pound of taxable pay above 50,270 costs 40p, and below it 20p.
+  assert.equal(Math.round((incomeTax(50271) - incomeTax(50270)) * 100), 40);
+  assert.equal(Math.round((incomeTax(50270) - incomeTax(50269)) * 100), 20);
+  // No pension: 7,258 is above the limit, not the whole salary.
+  assert.equal(nhsPay({ band: '8a', pension: false }).tax, 10443.2);
+});
+test('NHS band 8a: the pension rate moves at 67,669, which Inner London pay crosses', () => {
+  assert.deepEqual([0, 2, 5].map((years) => nhsPay({ band: '8a', years, zone: 'inner' }).pensionRate), [10.7, 12.5, 12.5]);
+  assert.deepEqual([0, 2, 5].map((years) => nhsPay({ band: '8a', years, zone: 'outer' }).pensionRate), [10.7, 10.7, 12.5]);
+  assert.deepEqual([nhsPensionRate('england', 67668), nhsPensionRate('england', 67669)], [10.7, 12.5]);
+});

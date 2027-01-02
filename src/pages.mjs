@@ -122,16 +122,16 @@ const b6 = nhsPay({ band: '6', years: 5 }), a8 = nhsPay({ band: '8a' });
 const NATIONS = [['England', 'england'], ['Scotland', 'scotland'], ['Wales', 'wales'], ['Northern Ireland', 'ni']];
 // The three pay points of bands 5, 6 and 7, and the tables their pages share.
 const points = (band, nation = 'england', more = {}) => NHS_PAY[nation][band].map(([years]) => nhsPay({ band, nation, years, ...more }));
-const homeRange = (r) => `${whole(r[0].takeHome / 12)} to ${whole(r[2].takeHome / 12)}`;
+const homeRange = (r) => `${whole(r[0].takeHome / 12)} to ${whole(r.at(-1).takeHome / 12)}`;
 const pointsTable = (band, years) => table(`Band ${band} full time, England 2026 to 2027`, [`Years in band ${band}`, 'Salary', 'Hourly rate', 'Take home a month'], points(band).map((r, i) => [years[i], whole(r.salary), gbp(r.hourly), whole(r.takeHome / 12)]));
 const deductionsTable = (band) => table('Monthly deductions, full time in England', ['Each month', 'Starting pay', 'Middle', 'Top'], [['Before deductions', 'gross'], ['NHS pension', 'pensionPaid'], ['Income Tax', 'tax'], ['National Insurance', 'ni'], ['Take home', 'takeHome']].map(([t, k]) => [t, ...points(band).map((r) => gbp(r[k] / 12))]));
-const nationTable = (band) => table(`Band ${band} full time, by nation`, ['Nation', 'Start', 'Middle', 'Top', 'Take home a month'], NATIONS.map(([t, nation]) => { const r = points(band, nation); return [t, ...r.map((x) => whole(x.salary)), homeRange(r)]; }));
+const nationTable = (band) => table(`Band ${band} full time, by nation`, ['Nation', 'Start', 'Middle', 'Top', 'Take home a month'], NATIONS.map(([t, nation]) => { const r = points(band, nation); return [t, whole(r[0].salary), r[2] ? whole(r[1].salary) : '–', whole(r.at(-1).salary), homeRange(r)]; }));
 const londonTable = (band) => table(`Band ${band} with the London supplement, 2026 to 2027`, ['Zone', 'Start', 'Middle', 'Top', 'Take home a month'], [['Inner London', 'inner'], ['Outer London', 'outer'], ['Fringe', 'fringe']].map(([t, zone]) => { const r = points(band, 'england', { zone }); return [t, ...r.map((x) => gbp0(Math.ceil(x.gross))), homeRange(r)]; }));
 const partTimeTable = (band) => table(`Band ${band} part time, England 2026 to 2027`, ['Hours a week', 'Starting pay', 'Take home a month', 'Top pay', 'Take home a month'], [34.5, 30, 28, 22.5, 18.75, 15].map((hours) => { const [x, , z] = points(band, 'england', { hours }); return [hours, whole(x.gross), whole(x.takeHome / 12), whole(z.gross), whole(z.takeHome / 12)]; }));
 const riseTable = (band, years, before) => table(`Band ${band} in England, before and after 1 April 2026`, [`Years in band ${band}`, '2025 to 2026', '2026 to 2027', 'Rise a year'], points(band).map((r, i) => [years[i], whole(before[i]), whole(r.salary), whole(r.salary - before[i])]));
 const hourlyTable = (band) => table(`Band ${band} hourly rates in England`, ['Pay point', 'Basic', 'Nights and Saturdays', 'Sundays and public holidays', 'Overtime'], points(band).map((r, i) => [['Start', 'Middle', 'Top'][i], ...[1, 1.3, 1.6, 1.5].map((x) => gbp(r.hourly * x))]));
-const hourlyNations = (band) => new Intl.ListFormat('en-GB').format(NATIONS.slice(1).map(([t, nation]) => { const r = points(band, nation); return `${gbp(r[0].hourly)} to ${gbp(r[2].hourly)} in ${t}`; }));
-const b5 = points('5'), s6 = points('6'), b7 = points('7');
+const hourlyNations = (band) => new Intl.ListFormat('en-GB').format(NATIONS.slice(1).map(([t, nation]) => { const r = points(band, nation); return `${gbp(r[0].hourly)} to ${gbp(r.at(-1).hourly)} in ${t}`; }));
+const b5 = points('5'), s6 = points('6'), b7 = points('7'), p8 = points('8a'), in8 = points('8a', 'england', { zone: 'inner' });
 const loanTable = table('Monthly student loan repayment on basic pay, full time in England', ['Loan', 'Band 5 start', 'Band 5 middle', 'Band 5 top'], [['Plan 1', '1'], ['Plan 2', '2'], ['Plan 4 (Scotland)', '4'], ['Plan 5', '5'], ['Postgraduate', 'pg']].map(([t, loan]) => [t, ...points('5', 'england', { loan }).map((x) => gbp(x.repay / 12))]));
 const shift5 = nhsPay({ band: '5', nights: 9, sundays: 5 });
 const keep30 = (band) => Math.round((points(band, 'england', { hours: 30 })[0].takeHome / points(band)[0].takeHome) * 100);
@@ -163,6 +163,7 @@ const related = {
   'nhs-band-5-pay': ['nhs-band-6-pay', 'nhs-pay-calculator', 'nhs-annual-leave-calculator'],
   'nhs-band-6-pay': ['nhs-band-5-pay', 'nhs-band-7-pay', 'nhs-pay-calculator'],
   'nhs-band-7-pay': ['nhs-band-6-pay', 'nhs-pay-calculator', 'nhs-annual-leave-calculator'],
+  'nhs-band-8a-pay': ['nhs-band-7-pay', 'nhs-pay-calculator', 'nhs-sick-pay-calculator'],
   'nhs-annual-leave-calculator': ['nhs-pay-calculator', 'nhs-maternity-pay-calculator', 'nhs-redundancy-calculator'],
   'nhs-redundancy-calculator': ['nhs-pay-calculator', 'nhs-annual-leave-calculator', 'redundancy-pay-calculator'],
   'nhs-maternity-pay-calculator': ['nhs-pay-calculator', 'nhs-annual-leave-calculator', 'maternity-pay-calculator'],
@@ -800,6 +801,7 @@ ${riseTable('6', ['Under 2', '2 to 4', '5 or more'], [38682, 40823, 46580])}
   },
   {
     slug: 'nhs-band-7-pay',
+    updated: '2027-01-02',
     nav: 'NHS band 7',
     checked: '2026-12-31',
     title: 'NHS Band 7 Pay 2026/27: Salary and Take-Home Pay',
@@ -830,7 +832,7 @@ ${partTimeTable('7')}
 <p>This compares the top of <a href="/nhs-band-6-pay/">band 6</a> with the start of band 7. In England you start at the bottom of band 7 when you are promoted, and your years in the band start again. From the top of band 6 that is a rise of ${whole(b7[0].salary - b6.salary)} a year, or about <strong>${whole((b7[0].takeHome - b6.takeHome) / 12)} a month</strong> after deductions. The bigger rises come later, at 2 and 5 years.</p>
 <p>If you get regular unsocial hours pay in band 6, compare that too. Losing it can cancel out the rise. The handbook protects your old pay only if your working pattern stays much the same.</p>
 <h2>Band 7 or band 8a?</h2>
-<p>Band 8a starts at ${whole(a8.salary)}, which is ${whole(a8.salary - b7[2].salary)} more than the top of band 7. You take home about ${whole((a8.takeHome - b7[2].takeHome) / 12)} more a month. But band 7 is the highest band that gets paid overtime. Staff in bands 8 and 9 do not.</p>
+<p>Band 8a starts at ${whole(a8.salary)}, which is ${whole(a8.salary - b7[2].salary)} more than the top of band 7. You take home about ${whole((a8.takeHome - b7[2].takeHome) / 12)} more a month. But band 7 is the highest band that gets paid overtime. Staff in bands 8 and 9 do not. The <a href="/nhs-band-8a-pay/">NHS band 8a pay</a> page shows the 40% tax and every pay point.</p>
 <h2>Overtime, nights and weekends</h2>
 <p>Overtime is paid at time and a half, or double time on public holidays. At the starting point in England that is ${gbp(b7[0].hourly * 1.5)} or ${gbp(b7[0].hourly * 2)} an hour before tax.</p>
 <p>Normal shifts at night or on a Saturday pay an extra 30%. Sundays and public holidays pay an extra 60%. Choose “Yes” for nights or weekends in the calculator to add them.</p>
@@ -842,6 +844,69 @@ ${riseTable('7', ['Under 2', '2 to 4', '5 or more'], [47810, 50273, 54710])}
 <h2>Other bands and leave</h2>
 <p>The <a href="/nhs-pay-calculator/">NHS pay calculator</a> has tables for every band and the full pension rates. For time off, use the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a>.</p>`,
     sources: ['nhsScale', 'careers', 'scotScale', 'walesScale', 'niScale', 'nhsPen', 'scotPen', 'niPen', 'nhs', 'it', 'scotTax'],
+  },
+  {
+    slug: 'nhs-band-8a-pay',
+    updated: '2027-01-02',
+    checked: '2027-01-02',
+    nav: 'NHS band 8a',
+    title: 'NHS Band 8a Pay 2026/27: Salary and Take-Home Pay',
+    description: 'NHS band 8a pay for 2026/27 is £57,528 to £64,750 in England. See take-home pay after 40% tax and pension, London pay, Scotland, Wales and bands 8b to 8d.',
+    h1: 'NHS band 8a pay',
+    summary: 'Salary, higher-rate tax and take-home pay for band 8a, in all four nations.',
+    lead: `Band 8a pays ${whole(p8[0].salary)} to ${whole(p8[2].salary)} a year in England. That is about ${whole(p8[0].takeHome / 12)} to ${whole(p8[2].takeHome / 12)} a month after tax, National Insurance and pension.`,
+    calc: 'nhsPay',
+    example: { nation: 'england', band: '8a', years: '0', time: 'full', hours: 30, zone: 'none', extra: 'no', nights: 0, sundays: 0, pension: 'yes', loan: 'none' },
+    form: nhsForm('8a'),
+    button: 'Work out my take-home pay',
+    body: `<h2>Band 8a salary and take-home pay in England</h2>
+<p>These are the full-time figures for the 2026 to 2027 tax year. There are three pay points. You can move up after 2 years, and again after 5 years in the band, if you meet your employer’s standards.</p>
+${pointsTable('8a', ['Under 2', '2 to 4', '5 or more'])}
+<p>Take-home pay is an estimate with the standard tax code, the NHS pension and no student loan. Change these in the calculator.</p>
+<h2>How much of band 8a pay is taxed at 40%?</h2>
+<p>Only the top slice. The 40% rate applies to taxable pay above £50,270, not to your whole salary. Your pension payment comes off first, which makes that slice smaller.</p>
+${table('Income Tax on band 8a pay in a year, full time in England', ['Part of your pay', 'Starting pay', 'Middle', 'Top'], [
+  ['Pay after pension', ...p8.map((r) => whole(r.gross - r.pensionPaid))],
+  ['No tax, first £12,570', ...p8.map(() => gbp0(12570))],
+  ['Taxed at 20%', ...p8.map(() => gbp0(37700))],
+  ['Taxed at 40%', ...p8.map((r) => whole(r.gross - r.pensionPaid - 50270))],
+  ['Income Tax for the year', ...p8.map((r) => whole(r.tax))],
+  ['Tax as a share of salary', ...p8.map((r) => ((r.tax / r.gross) * 100).toFixed(1) + '%')],
+])}
+<p>So at the starting point you pay 40% on about ${whole(p8[0].gross - p8[0].pensionPaid - 50270)}, and tax takes ${((p8[0].tax / p8[0].gross) * 100).toFixed(1)}% of your salary overall. Above £50,270 of pay, National Insurance falls from 8% to 2%.</p>
+<p>Scotland has its own tax bands. Its 42% rate starts at £43,663, so more of your pay is taxed at a higher rate there.</p>
+<h2>What comes off band 8a pay each month</h2>
+${deductionsTable('8a')}
+<p>You pay ${p8[0].pensionRate}% into the NHS pension at all three points in England, unless a London supplement or extra hours take your pay to £67,669 or more.</p>
+<h2>Band 8a pay in Scotland, Wales and Northern Ireland</h2>
+${nationTable('8a')}
+<ul><li><strong>Scotland:</strong> has two pay points, not three. You move up after 5 years. Full time is 36 hours a week, and both tax and pension rates are higher.</li><li><strong>Wales:</strong> has its own scale, a little above England, with the same tax and pension rates.</li><li><strong>Northern Ireland:</strong> this is the 2025 to 2026 scale, which is still being paid. The 2026 to 2027 scale had not been published when we checked on 2 January 2027.</li></ul>
+<h2>Band 8a pay in London</h2>
+${londonTable('8a')}
+<p>Inner London staff reach the top limit of the supplement, £8,746, so it does not grow as you move up. Watch the pension too. When your yearly pay reaches £67,669, the rate goes from 10.7% to 12.5% on <strong>all</strong> of your pay. Moving from the first to the middle point in Inner London adds ${whole(in8[1].gross - in8[0].gross)} a year before deductions, but only about ${whole(in8[1].takeHome - in8[0].takeHome)} a year to your take-home pay. You do build up more pension.</p>
+<h2>Moving from band 7 to band 8a</h2>
+<p>In England you normally start at the bottom of band 8a. What you gain depends on where you are in <a href="/nhs-band-7-pay/">band 7</a>.</p>
+${table('Starting band 8a from each band 7 pay point, full time in England', ['Band 7 pay point', 'Rise before tax', 'Rise in take-home pay a month'], b7.map((r, i) => [['Starting pay', 'Middle', 'Top'][i], whole(p8[0].salary - r.salary) + ' a year', whole((p8[0].takeHome - r.takeHome) / 12)]))}
+<p>From the top of band 7 the first rise is small. The bigger steps come after 2 and 5 years in band 8a.</p>
+<p>Check what you would lose as well. Band 7 is paid for overtime at time and a half. Staff in bands 8 and 9 are not entitled to overtime pay. Being called out while on call is different, and bands 8 and 9 can be paid for that. If you get regular unsocial hours pay now and your pattern will stay much the same, your total earnings should not fall when you are promoted.</p>
+<h2>Band 8 pay: 8a, 8b, 8c and 8d</h2>
+<p>Band 8 is four separate bands. An advert should say which one it is.</p>
+${table('Band 8 full time, England 2026 to 2027', ['Band', 'Start', 'Middle', 'Top', 'Take home a month'], ['8a', '8b', '8c', '8d'].map((b) => { const r = points(b); return ['Band ' + b, ...r.map((x) => whole(x.salary)), homeRange(r)]; }))}
+<p>You do not move from 8a to 8b with time. You need a new job or a regrading.</p>
+<h2>Band 8a hourly rate</h2>
+<p>In England the basic rate is ${gbp(p8[0].hourly)}, ${gbp(p8[1].hourly)} or ${gbp(p8[2].hourly)} an hour. It is ${hourlyNations('8a')}. If your normal hours include nights or Saturdays you get 30% more for them, and 60% more for Sundays and public holidays.</p>
+<h2>Part-time band 8a pay</h2>
+${partTimeTable('8a')}
+<p>At 30 hours you work 80% of full time but keep about ${keep30('8a')}% of the take-home pay at the starting point, because no pay is taxed at 40% and the pension rate is lower.</p>
+<h2>How much did band 8a go up in 2026?</h2>
+${riseTable('8a', ['Under 2', '2 to 4', '5 or more'], [55690, 58487, 62682])}
+<p>If you see £55,690 as the starting salary, that is the 2025/26 figure for England.</p>
+<h2>What jobs are band 8a?</h2>
+<p>NHS Health Careers gives these examples: modern matron, nurse consultant in mental health nursing, dental laboratory manager, consultant prosthetist or orthotist, and project and programme management. The band depends on the job, not your profession.</p>
+<h2>Child Benefit, sick pay and leave</h2>
+<p>If you or your partner has income above £60,000 after pension payments, you may have to pay back some Child Benefit. Basic band 8a pay in England is below this on its own, after the NHS pension, but pay in Inner and Outer London can go above it.</p>
+<p>If you are ill, the <a href="/nhs-sick-pay-calculator/">NHS sick pay calculator</a> shows how long full pay lasts. For time off, use the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a>. For other bands, use the <a href="/nhs-pay-calculator/">NHS pay calculator</a>.</p>`,
+    sources: ['nhsScale', 'careers', 'scotScale', 'walesScale', 'niScale', 'niPolicy', 'nhsPen', 'scotPen', 'niPen', 'nhs', 'it', 'scotTax', 'childBen'],
   },
   {
     slug: 'nhs-car-salary-sacrifice-calculator',
@@ -991,7 +1056,7 @@ ${table('NHS sick pay in any 12 months', ['Your NHS service', 'Full pay', 'Half 
 <p>SSP starts on your first sick day, so 28 weeks can run out while you are still on half pay. Your pay then drops to half pay only. To check SSP by itself, use the <a href="/statutory-sick-pay-calculator/">Statutory Sick Pay calculator</a>.</p>
 <h2>How much you get on half pay</h2>
 ${table('Full-time basic pay for one month in England, 2026 to 2027, before tax', ['Band, starting pay', 'Full pay', 'Half pay', 'Half pay plus SSP'], ['2', '3', '4', '5', '6', '7', '8a'].map((b) => { const m = nhsPay({ band: b }).basic / 12; return ['Band ' + b, gbp(m), gbp(m / 2), gbp(Math.min(m, m / 2 + (123.25 * 52) / 12))]; }))}
-<p>This counts SSP as 52 weeks ÷ 12. For other bands, pay points and normal take-home pay, use the <a href="/nhs-pay-calculator/">NHS pay calculator</a>.</p>
+<p>This counts SSP as 52 weeks ÷ 12. For other bands, pay points and normal take-home pay, use the <a href="/nhs-pay-calculator/">NHS pay calculator</a>, or see <a href="/nhs-band-8a-pay/">band 8a pay</a>.</p>
 <h2>When does NHS sick pay reset?</h2>
 <p>It does not reset on 1 April or on your work anniversary. On the first day of each new absence, your employer looks back over the 12 months before it. Paid sick days in those 12 months are taken off your entitlement. Older days no longer count.</p>
 <p>So your entitlement comes back bit by bit, as old sick days pass the 12-month mark. If you have had no paid sickness for 12 months, you have your full entitlement again.</p>
