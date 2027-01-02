@@ -19,6 +19,8 @@ const src = {
 Object.assign(src, {
   ptw: [GOV + 'part-time-worker-rights', 'Part-time workers’ rights'],
   holcalc: [GOV + 'holiday-entitlement-rights/calculate-leave-entitlement', 'How leave builds up'],
+  holCarry: [GOV + 'holiday-entitlement-rights/calculate-leave-entitlement', 'Carrying leave into the next year'],
+  holLeave: [GOV + 'holiday-entitlement-rights/taking-holiday-before-leaving-a-job', 'Holiday when you leave a job'],
   holpay: [GOV + 'holiday-entitlement-rights/holiday-pay', 'Holiday pay'],
   bank: [GOV + 'bank-holidays', 'Bank holiday dates'],
   ma: [GOV + 'maternity-allowance', 'Maternity Allowance'],
@@ -884,9 +886,11 @@ ${table('Most you could give up each month, full time in England, aged 21 or ove
   },
   {
     slug: 'nhs-annual-leave-calculator',
+    updated: '2027-01-02',
+    checked: '2027-01-02',
     nav: 'NHS leave',
     title: 'NHS Annual Leave Calculator 2026/27: Hours and Days',
-    description: 'Work out NHS annual leave and bank holidays in hours, for full-time and part-time Agenda for Change staff. Covers 5 and 10 years of service.',
+    description: 'NHS annual leave entitlement for 2026/27 in hours, days and 12-hour shifts. Full-time or part-time, with the rise after 5 and 10 years of service.',
     h1: 'NHS annual leave calculator',
     summary: 'Agenda for Change leave and bank holidays in hours, full-time or part-time.',
     lead: 'Turn your Agenda for Change leave into hours and shifts. For staff in England, Scotland, Wales and Northern Ireland.',
@@ -897,15 +901,21 @@ ${table('Most you could give up each month, full time in England, aged 21 or ove
 <div class="pair">${num('publicDays', 'Bank holidays', 8)}${num('months', 'Months worked this leave year', 12)}</div>
 <p class="hint">Most years have 8 bank holidays, or 10 in Northern Ireland. If you work part of the year, count only the ones in that time.</p>`,
     button: 'Work out my leave',
-    body: `<h2>NHS annual leave entitlement</h2>
-<p>Agenda for Change leave goes up after 5 years and again after 10 years of NHS service. These are the full-time figures:</p>
+    body: `<h2>NHS annual leave entitlement 2026/27</h2>
+<p>Full-time Agenda for Change staff in England get <strong>27 days</strong> of annual leave when they start, <strong>29 days</strong> after 5 years and <strong>33 days</strong> after 10 years. Bank holidays are on top. Wales gives 1 more day at each stage.</p>
 ${table('Annual leave a year, plus bank holidays', ['NHS service', 'England', 'Scotland', 'Wales', 'Northern Ireland'], [['Under 5 years', '27 days + 8', '27 days + 8', '28 days + 8', '27 days + 10'], ['After 5 years', '29 days + 8', '29 days + 8', '30 days + 8', '29 days + 10'], ['After 10 years', '33 days + 8', '33 days + 8', '34 days + 8', '33 days + 10']])}
-<p>Service with different NHS employers counts, even if you had a break and came back. Doctors, dentists and very senior managers have different contracts, so this page is not for them.</p>
+<p>Doctors, dentists and very senior managers have different contracts, so this page is not for them.</p>
+<h2>Does previous NHS service count?</h2>
+<p>Yes. Time with any NHS employer counts towards your 5 or 10 years of leave, and so do earlier periods if you left and came back. Your employer can also choose to count relevant work outside the NHS. If your leave looks too low, ask HR which start date they used.</p>
 <h2>NHS annual leave in hours</h2>
 <p>If your shifts are not 7.5 hours, your leave should be worked out in hours. This keeps it fair for people on long shifts.</p>
 <p><strong>Leave days × your weekly hours ÷ 5 = leave in hours</strong></p>
 <p>For example, you work 30 hours a week and have 5 years of service in England. 29 × 30 ÷ 5 = <strong>174 hours</strong> of annual leave. Bank holidays add 8 × 30 ÷ 5 = 48 hours. The total is 222 hours.</p>
 ${table('Annual leave in hours by contract, England', ['Hours a week', 'Under 5 years', '5 to 9 years', '10 years or more', '8 bank holidays'], [37.5, 34.5, 30, 28, 25, 22.5, 20, 18.75, 15, 11.5, 7.5].map((h) => { const r = [0, 5, 10].map((service) => nhsLeave({ service, hours: h })); return [h, ...r.map((x) => x.leave), r[0].bank]; }))}
+<h2>NHS annual leave for 12-hour shifts</h2>
+<p>A 12-hour shift usually has an unpaid break, so you are often paid for 11.5 hours. Each shift you take off then uses 11.5 hours of leave. That is why you get fewer days off than someone on 7.5-hour days, but the same number of hours.</p>
+${table('How many 11.5-hour shifts your leave covers, England, with 8 bank holidays', ['Hours a week', 'Under 5 years', '5 to 9 years', '10 years or more'], [37.5, 34.5, 30, 23, 11.5].map((h) => [h, ...[0, 5, 10].map((service) => nhsLeave({ service, hours: h, shift: 11.5 }).shifts + ' shifts')]))}
+<p>If your break is a different length, change “Paid hours in your usual shift” in the calculator.</p>
 <h2>Part-time staff and bank holidays</h2>
 <p>Part-time staff get a share of bank holidays, whichever days they work. It is added to your annual leave as one total. If you would normally work on a bank holiday and want it off, you use hours from that total. The handbook says the share is rounded up to the nearest half day.</p>
 <h2>Bank holidays in 2026/27 and 2027/28</h2>
@@ -913,11 +923,17 @@ ${table('Annual leave in hours by contract, England', ['Hours a week', 'Under 5 
 <h2>NHS Scotland and the 36-hour week</h2>
 <p>Full-time hours in NHS Scotland went down to 36 a week on 1 April 2026. Leave is still 27, 29 or 33 days, but a full-time day is now 7.2 hours. Leave in hours is therefore slightly lower than it is for 37.5 hours.</p>
 <h2>When you reach 5 or 10 years</h2>
-<p>Your higher leave starts from the date you reach the service point. If that is part way through the year, work out each part separately. Enter the months before the change, then the months after it, and add the two results.</p>
+<p>Your higher leave starts from the date you reach the service point. If that is part way through the year, work out each part separately. Enter the months before the change, then the months after it, and add the two results. Split the bank holidays between the two as well.</p>
+<p>For example, you work full time in England and reach 5 years on 1 October. You get 6 months at 27 days and 6 months at 29 days. That is 13.5 + 14.5 = <strong>28 days</strong>, or ${nhsLeave({ service: 0, hours: 37.5, months: 6 }).leave + nhsLeave({ service: 5, hours: 37.5, months: 6 }).leave} hours.</p>
 <h2>Starting or leaving mid-year</h2>
 <p>Enter the number of months you will work in this leave year. Some employers count days instead of months, so their figure can be slightly different.</p>
+<p>If you leave, take the leave you have already used away from the result. Your employer must pay you for legal holiday you have built up and not taken. If you have taken too much, your employer can only take the money from your final pay if you agreed to this in writing beforehand, for example in your contract.</p>
+<h2>What pay do you get on annual leave?</h2>
+<p>You should be paid what you would have earned at work, including regular extra pay for nights, weekends and the London supplement. With regular hours, this is usually based on your last 3 months at work. With irregular hours, it is based on the last 52 weeks.</p>
+<h2>Can you carry over NHS annual leave?</h2>
+<p>There is no single NHS rule, so check your employer’s leave policy. Many set a limit and a date to use it by. The law protects you in two cases. If maternity or other family leave stopped you taking your legal holiday, you can carry it over. If you were off sick, you can carry over up to 20 days of it.</p>
 <p>For the legal minimum outside the NHS, use the <a href="/holiday-entitlement-calculator/">holiday entitlement calculator</a>. If your hours are changing, the <a href="/nhs-pay-calculator/">NHS pay calculator</a> shows your new take-home pay. For a job outside the NHS, use the <a href="/pro-rata-salary-calculator/">pro rata salary calculator</a>.</p>`,
-    sources: ['nhs', 'scotLeave', 'scotHours', 'walesLeave', 'bank'],
+    sources: ['nhs', 'holCarry', 'holLeave', 'scotLeave', 'scotHours', 'walesLeave', 'bank'],
   },
   {
     slug: 'nhs-redundancy-calculator',
