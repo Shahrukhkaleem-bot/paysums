@@ -425,3 +425,101 @@ export function nhsCar({ nation = 'england', band = '5', years = 0, hours, type 
     roomNow: room(RATES.minimumWage21.april2026), roomNext: room(RATES.minimumWage21.april2027),
   };
 }
+
+// --- NHS contractual sick pay: handbook sections 12 and 14 ---
+// [completed years of reckonable service, months on full pay, months on half pay]
+export const NHS_SICK_SCALE = [[0, 1, 2], [1, 2, 2], [2, 4, 4], [3, 5, 5], [5, 6, 6]];
+const SSP_LIMIT = 196; // 28 weeks in calendar days
+
+export function addMonths(iso, n) {
+  const d = toDate(iso);
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n + 1, 0)).getUTCDate();
+  return toIso(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, Math.min(d.getUTCDate(), last))));
+}
+const fullYears = (from, to) => {
+  let n = 0;
+  while (addMonths(from, 12 * (n + 1)) <= to) n++;
+  return n;
+};
+
+// An earlier NHS job counts for sick pay if the break after it was 12 months or less (12.5). The break itself does not.
+export function nhsReckonable({ jobStart, earlierStart, earlierEnd, on }) {
+  const counts = !!earlierStart && addDays(jobStart, -1) < addMonths(addDays(earlierEnd, 1), 12);
+  const from = counts ? addDays(jobStart, -(daysBetween(earlierStart, earlierEnd) + 1)) : jobStart;
+  return { years: fullYears(from, on), from, earlierCounts: counts };
+}
+
+// The 12 months immediately before the first day of sickness (14.7, or 14.6 in Scotland and Northern Ireland).
+export function nhsSickWindow(start) {
+  const back = addMonths(start, -12);
+  return { from: back.slice(8) === start.slice(8) ? back : addDays(back, 1), to: addDays(start, -1) };
+}
+
+// earlier: [{ from, to, paid: 'full' | 'half' | 'none' | 'excluded' }]. Only paid sickness that is not excluded is deducted.
+export function nhsSickUsed(start, earlier) {
+  const w = nhsSickWindow(start);
+  const used = { full: 0, half: 0 };
+  let ignored = 0;
+  for (const p of earlier) {
+    const from = p.from > w.from ? p.from : w.from;
+    const days = p.to < from ? 0 : daysBetween(from, p.to) + 1;
+    if (p.paid in used) used[p.paid] += days;
+    ignored += daysBetween(p.from, p.to) + 1 - (p.paid in used ? days : 0);
+  }
+  // Statutory Sick Pay links spells that are 8 weeks or less apart, whatever the NHS scheme does with them.
+  let sspUsed = 0;
+  let next = start;
+  for (const p of [...earlier].sort((a, b) => (a.from < b.from ? 1 : -1))) {
+    if (daysBetween(p.to, next) - 1 > 56) break;
+    sspUsed += daysBetween(p.from, p.to) + 1;
+    next = p.from;
+  }
+  return { ...used, ignored, sspUsed: Math.min(SSP_LIMIT, sspUsed), window: w };
+}
+
+const daysInMonth = (iso) => Number(addDays(addMonths(iso.slice(0, 8) + '01', 1), -1).slice(8));
+
+// basic is pay a year for the contracted hours, with any London supplement. extras is regular extra pay a month.
+export function nhsSick({ nation = 'england', years, start, end, basic, extras = 0, workInjury = false, usedFull = 0, usedHalf = 0, sspUsed = 0 }) {
+  const [, fullMonths, halfMonths] = NHS_SICK_SCALE.filter(([from]) => years >= from).pop();
+  // Months become calendar days by date, then days already used come off each part.
+  const fullDays = Math.max(0, daysBetween(start, addMonths(start, fullMonths)) - usedFull);
+  const halfStart = addDays(start, fullDays);
+  const halfDays = Math.max(0, daysBetween(halfStart, addMonths(halfStart, halfMonths)) - usedHalf);
+  const nilStart = addDays(halfStart, halfDays);
+  const extrasFrom = workInjury || nation === 'scotland' || nation === 'ni' ? start : nation === 'wales' ? addDays(start, 7) : null;
+  const sum = { full: 0, half: 0, ssp: 0 };
+  const days = { full: 0, half: 0, ssp: 0, none: 0 };
+  let statutory = 0;
+  let sspLeft = SSP_LIMIT - sspUsed;
+  let proposed = false;
+  let capped = false;
+  for (let d = start; d <= end; d = addDays(d, 1)) {
+    const inMonth = daysInMonth(d);
+    const extra = extrasFrom && d >= extrasFrom ? extras : 0;
+    const full = (basic / 12 + extra) / inMonth;
+    const row = latest(RATES.ssp, d);
+    // Average weekly earnings count all pay, so extras are always in here.
+    const sspDay = sspLeft > 0 ? Math.min((((basic + extras * 12) / 52) * 0.8), row.rate) / 7 : 0;
+    if (sspLeft > 0) sspLeft--;
+    if (sspDay && row.proposed) proposed = true;
+    const part = d < halfStart ? 'full' : d < nilStart ? 'half' : sspDay ? 'ssp' : 'none';
+    days[part]++;
+    if (part === 'none') continue;
+    // Half pay and Statutory Sick Pay together can never be more than full pay (14.6, or 14.5).
+    if (part === 'half' && full / 2 + sspDay > full) capped = true;
+    const paid = part === 'full' ? full : part === 'half' ? Math.min(full, full / 2 + sspDay) : sspDay;
+    sum[part] += paid;
+    statutory += Math.min(sspDay, paid);
+  }
+  for (const k in sum) sum[k] = round(sum[k], 2);
+  const total = round(sum.full + sum.half + sum.ssp, 2);
+  statutory = Math.min(total, round(statutory, 2));
+  return {
+    fullMonths, halfMonths, fullDays, halfDays, halfStart, nilStart, days, sum, total,
+    statutory, contractual: round(total - statutory, 2), proposed, capped, extrasFrom,
+    fullEnd: addDays(halfStart, -1), halfEnd: addDays(nilStart, -1),
+    sspEnd: sspUsed >= SSP_LIMIT ? null : addDays(start, SSP_LIMIT - sspUsed - 1),
+    monthFull: round(basic / 12 + (extrasFrom ? extras : 0), 2),
+  };
+}

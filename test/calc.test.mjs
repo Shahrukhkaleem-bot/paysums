@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nhsCar, redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity, incomeTax, employeeNi, employerNi, loanRepayment, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS, nhsPay, nhsHourly, nhsPensionRate, NHS_PAY } from '../src/calc.js';
+import { nhsCar, nhsSick, nhsSickUsed, nhsSickWindow, nhsReckonable, addMonths, redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity, incomeTax, employeeNi, employerNi, loanRepayment, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS, nhsPay, nhsHourly, nhsPensionRate, NHS_PAY } from '../src/calc.js';
 
 // Expected values marked (gov) come from the tests in GOV.UK's own open source calculators.
 test('redundancy matches the GOV.UK test cases (gov)', () => {
@@ -294,4 +294,104 @@ test('NHS car: pension, tax and the minimum wage limit', () => {
   assert.ok(b2.hourly < 12.71 && b2.roomNow < 50);
   assert.equal(nhsCar({ band: '5', monthly: 400, listPrice: 30000, pension: false }).pensionLost, 0);
   for (const nation of ['scotland', 'wales', 'ni']) assert.ok(nhsCar({ nation, band: '6', monthly: 400, listPrice: 30000 }).years[3].cost > 2000);
+});
+
+// NHS sick pay: no official worked example exists, so these are worked by hand from handbook sections 12 and 14.
+const S = { start: '2027-01-11', end: '2027-07-31', basic: 36000 };
+test('NHS sick pay: months of full and half pay at every level of service', () => {
+  for (const [years, full, half, fullEnd, halfEnd] of [
+    [0, 1, 2, '2027-02-10', '2027-04-10'], [1, 2, 2, '2027-03-10', '2027-05-10'], [2, 4, 4, '2027-05-10', '2027-09-10'],
+    [3, 5, 5, '2027-06-10', '2027-11-10'], [4, 5, 5, '2027-06-10', '2027-11-10'], [5, 6, 6, '2027-07-10', '2028-01-10'], [30, 6, 6, '2027-07-10', '2028-01-10'],
+  ]) {
+    const r = nhsSick({ ...S, years });
+    assert.deepEqual([r.fullMonths, r.halfMonths, r.fullEnd, r.halfEnd], [full, half, fullEnd, halfEnd], `${years} years`);
+  }
+});
+test('NHS sick pay: reckonable service, not only the current job', () => {
+  const on = '2027-01-11';
+  // The anniversary starts the next year of service; the day before does not.
+  assert.equal(nhsReckonable({ jobStart: '2026-01-11', on }).years, 1);
+  assert.equal(nhsReckonable({ jobStart: '2026-01-12', on }).years, 0);
+  assert.equal(nhsReckonable({ jobStart: '2022-01-11', on }).years, 5);
+  assert.equal(nhsReckonable({ jobStart: '2022-01-12', on }).years, 4);
+  assert.equal(nhsReckonable({ jobStart: '2027-01-11', on }).years, 0);
+  // Break of exactly 12 months counts, one day more does not. The break is not service.
+  const back = { jobStart: '2026-01-01', earlierStart: '2020-01-01', on };
+  assert.deepEqual(nhsReckonable({ ...back, earlierEnd: '2024-12-31' }), { years: 6, from: '2020-12-31', earlierCounts: true });
+  assert.deepEqual(nhsReckonable({ ...back, earlierEnd: '2024-12-30' }), { years: 1, from: '2026-01-01', earlierCounts: false });
+  assert.equal(nhsReckonable({ ...back, earlierEnd: '2025-12-31' }).years, 7);
+});
+test('NHS sick pay: the 12 months looked at end the day before the first sick day', () => {
+  assert.deepEqual(nhsSickWindow('2027-01-11'), { from: '2026-01-11', to: '2027-01-10' });
+  assert.deepEqual(nhsSickWindow('2028-02-29'), { from: '2027-03-01', to: '2028-02-28' });
+  assert.deepEqual(nhsSickWindow('2028-03-01'), { from: '2027-03-01', to: '2028-02-29' });
+  assert.equal(addMonths('2027-01-31', 1), '2027-02-28');
+  assert.equal(addMonths('2027-08-31', 6), '2028-02-29');
+  const used = (from, to, paid = 'full') => { const r = nhsSickUsed('2027-01-11', [{ from, to, paid }]); return [r.full, r.half, r.ignored]; };
+  assert.deepEqual(used('2025-12-01', '2026-01-10'), [0, 0, 41]); // all too old
+  assert.deepEqual(used('2026-01-11', '2026-01-11'), [1, 0, 0]); // first day that counts
+  assert.deepEqual(used('2025-12-01', '2026-01-31'), [21, 0, 41]); // crosses the edge
+  assert.deepEqual(used('2026-06-01', '2026-06-30', 'half'), [0, 30, 0]);
+});
+test('NHS sick pay: unpaid and excluded sickness is not deducted', () => {
+  const list = [
+    { from: '2026-03-01', to: '2026-03-10', paid: 'full' }, { from: '2026-04-01', to: '2026-04-20', paid: 'excluded' },
+    { from: '2026-06-01', to: '2026-06-05', paid: 'none' }, { from: '2026-08-01', to: '2026-08-07', paid: 'half' },
+  ];
+  const r = nhsSickUsed('2027-01-11', list);
+  assert.deepEqual([r.full, r.half, r.ignored], [10, 7, 25]);
+  const s = nhsSick({ ...S, years: 2, usedFull: r.full, usedHalf: r.half });
+  // 120 - 10 days of full pay from 11 January, then 4 months less 7 days of half pay.
+  assert.deepEqual([s.fullDays, s.fullEnd, s.halfDays, s.halfEnd], [110, '2027-04-30', 116, '2027-08-24']);
+});
+test('NHS sick pay: earlier sickness can use up full pay, half pay or both', () => {
+  const noFull = nhsSick({ ...S, years: 0, usedFull: 31 });
+  assert.deepEqual([noFull.fullDays, noFull.halfStart, noFull.halfEnd], [0, '2027-01-11', '2027-03-10']);
+  const none = nhsSick({ ...S, end: '2027-01-17', years: 0, usedFull: 40, usedHalf: 100 });
+  assert.deepEqual([none.fullDays, none.halfDays, none.days.ssp, none.total, none.contractual], [0, 0, 7, 123.25, 0]);
+});
+test('NHS sick pay: amounts, and SSP kept apart from NHS sick pay', () => {
+  // £36,000 a year is £3,000 a month. First year: full pay 11 Jan to 10 Feb, half pay 11 Feb to 10 Apr.
+  const r = nhsSick({ ...S, years: 0 });
+  assert.equal(r.sum.full, 3103.69); // 3000 x 21/31 + 3000 x 10/28
+  // 1500 x (18/28 + 1 + 10/30) = 2964.29, plus SSP: 54 days at 123.25/7 and 5 days at 127.55/7
+  assert.equal(r.sum.half, 4006.18);
+  // SSP alone from 11 April to 25 July, the end of 28 weeks: 106 days at 127.55/7
+  assert.deepEqual([r.sspEnd, r.days.ssp, r.sum.ssp, r.days.none], ['2027-07-25', 106, 1931.47, 6]);
+  assert.equal(r.total, 9041.34);
+  // 85 days at 123.25/7 and 111 days at 127.55/7
+  assert.equal(r.statutory, 3519.19);
+  assert.equal(r.contractual, 5522.15);
+  assert.equal(r.proposed, true);
+  // Full pay already contains SSP, so a full month is never more than normal pay.
+  assert.equal(nhsSick({ ...S, start: '2026-06-01', end: '2026-06-30', years: 5 }).total, 3000);
+});
+test('NHS sick pay: half pay plus SSP never passes full pay', () => {
+  const low = { years: 5, start: '2026-06-01', end: '2026-06-30', usedFull: 366 };
+  // £6,000 a year: £500 a month. Half is £250, SSP is 80% of £115.38 a week, so the cap applies.
+  const r = nhsSick({ ...low, basic: 6000 });
+  assert.deepEqual([r.total, r.capped], [500, true]);
+  const high = nhsSick({ ...low, basic: 36000 });
+  assert.deepEqual([high.total, high.capped], [2028.21, false]); // 1500 + 30 x 123.25/7
+  for (let basic = 1000; basic <= 60000; basic += 500) assert.ok(nhsSick({ ...low, basic }).total <= basic / 12 + 0.005, `${basic}`);
+});
+test('NHS sick pay: SSP stops after 28 weeks, counting linked sickness', () => {
+  const r = nhsSick({ years: 5, start: '2026-06-01', end: '2027-05-31', basic: 36000 });
+  assert.equal(r.sspEnd, '2026-12-13');
+  const late = nhsSick({ years: 5, start: '2026-06-01', end: '2027-04-30', basic: 36000 }).sum.half - nhsSick({ years: 5, start: '2026-06-01', end: '2027-03-31', basic: 36000 }).sum.half;
+  assert.equal(Math.round(late * 100) / 100, 1500); // half pay only
+  const link = (to) => nhsSickUsed('2027-01-11', [{ from: '2026-10-01', to, paid: 'excluded' }]).sspUsed;
+  assert.equal(link('2026-11-15'), 46); // 56 days between: linked
+  assert.equal(link('2026-11-14'), 0); // 57 days between: not linked
+  assert.equal(nhsSick({ ...S, years: 0, sspUsed: 196 }).statutory, 0);
+});
+test('NHS sick pay: extras in each nation, and work injuries', () => {
+  const week2 = { years: 5, start: '2026-06-01', end: '2026-06-30', basic: 36000, extras: 300 };
+  const total = (more) => nhsSick({ ...week2, ...more }).total;
+  assert.equal(total({ nation: 'england' }), 3000);
+  assert.equal(total({ nation: 'scotland' }), 3300);
+  assert.equal(total({ nation: 'ni' }), 3300);
+  assert.equal(total({ nation: 'wales' }), 3230); // 23 of 30 days
+  assert.equal(total({ nation: 'england', workInjury: true }), 3300);
+  assert.equal(total({ nation: 'wales', workInjury: true }), 3300);
 });

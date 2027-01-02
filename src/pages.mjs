@@ -1,4 +1,4 @@
-import { nhsCar, RATES, redundancy, redundancyWeeks, proRata, ssp, maternity, holiday, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS, incomeTax, employeeNi, nhsPay, nhsHourly, NHS_PAY, NHS_PENSION, HCAS, unsocialRate } from './calc.js';
+import { nhsCar, nhsSick, nhsSickUsed, RATES, redundancy, redundancyWeeks, proRata, ssp, maternity, holiday, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS, incomeTax, employeeNi, nhsPay, nhsHourly, NHS_PAY, NHS_PENSION, HCAS, unsocialRate } from './calc.js';
 import { gbp, gbp0, day } from './ui.js';
 
 const GOV = 'https://www.gov.uk/';
@@ -30,7 +30,7 @@ Object.assign(src, {
   scotHours: ['https://www.publications.scot.nhs.uk/files/pcs-afc-2026-02.pdf', 'NHS Scotland 36-hour week'],
   walesLeave: ['https://heiw.nhs.wales/files/key-documents/policies/human-resources-policies/heiw-annual-leave-and-bank-holiday-policy-v1-pdf/', 'NHS Wales annual leave policy (HEIW)'],
 });
-const money = ['pay', 'salary', 'earned', 'listPrice', 'other', 'monthly', 'own'];
+const money = ['pay', 'salary', 'extras', 'earned', 'listPrice', 'other', 'monthly', 'own'];
 Object.assign(src, {
   sac: [GOV + 'guidance/salary-sacrifice-and-the-effects-on-paye', 'Salary sacrifice for employers'],
   it: [GOV + 'income-tax-rates', 'Income Tax rates and Personal Allowances'],
@@ -68,6 +68,8 @@ Object.assign(src, {
   nhsPen: ['https://www.nhsbsa.nhs.uk/member-hub/cost-being-scheme', 'NHS Pensions: what you pay'],
   scotPen: ['https://pensions.gov.scot/sites/default/files/2026-03/2026_03_-_NHS_Employee_contribution_tier_bandings_from_1_April_2026.pdf', 'NHS pension rates in Scotland'],
   niPen: ['https://hscpensions.hscni.net/hsc-pension-scheme/hsc-pension-members-section/membership-contributions-pay/', 'HSC pension rates in Northern Ireland'],
+  scotBook: ['https://www.msg.scot.nhs.uk/pay/agenda-for-change/agenda-for-change-terms-and-conditions-handbook-master-scottish-copy', 'NHS Scotland copy of the handbook'],
+  walesSick: ['https://www.gov.wales/implementation-non-pay-parts-2022-2024-collective-agreement-whc2024017-html', 'Welsh Government: unsocial hours pay after one week of sickness'],
   childBen: [GOV + 'child-benefit-tax-charge', 'High Income Child Benefit Charge'],
   penRelief: [GOV + 'tax-on-your-private-pension/pension-tax-relief', 'Tax relief on pension payments'],
 });
@@ -138,11 +140,16 @@ const ex3 = employerCost({ salary: 30000, staff: 3, allowanceClaimed: true });
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const sick = (pay, n) => ssp({ start: '2026-06-01', end: '2026-06-07', pattern: [1, 2, 3, 4, 5].slice(0, n), pay });
 
+const exSickPay = nhsPay({ band: '5', years: 2 });
+const exSick = nhsSick({ years: 2, start: '2027-01-11', end: '2027-07-31', basic: exSickPay.basic });
+const exSickUsed = nhsSick({ years: 5, start: '2027-01-11', end: '2027-01-11', basic: exSickPay.basic, usedFull: nhsSickUsed('2027-01-11', [{ from: '2025-12-01', to: '2026-01-31', paid: 'full' }]).full });
+
 // Calculators shown at the end of each page, most useful first.
 const related = {
   'redundancy-pay-calculator': ['nhs-redundancy-calculator', 'holiday-entitlement-calculator', 'statutory-sick-pay-calculator'],
   'pro-rata-salary-calculator': ['holiday-entitlement-calculator', 'pension-contribution-calculator', 'nhs-annual-leave-calculator'],
-  'statutory-sick-pay-calculator': ['maternity-pay-calculator', 'holiday-entitlement-calculator', 'employer-cost-calculator'],
+  'statutory-sick-pay-calculator': ['nhs-sick-pay-calculator', 'maternity-pay-calculator', 'holiday-entitlement-calculator'],
+  'nhs-sick-pay-calculator': ['nhs-pay-calculator', 'statutory-sick-pay-calculator', 'nhs-annual-leave-calculator'],
   'maternity-pay-calculator': ['nhs-maternity-pay-calculator', 'statutory-sick-pay-calculator', 'holiday-entitlement-calculator'],
   'holiday-entitlement-calculator': ['pro-rata-salary-calculator', 'nhs-annual-leave-calculator', 'redundancy-pay-calculator'],
   'salary-sacrifice-calculator': ['car-salary-sacrifice-calculator', 'pension-contribution-calculator', 'employer-cost-calculator'],
@@ -266,6 +273,7 @@ ${table('Minimum paid holiday a year', ['Days worked a week', 'Holiday days'], [
   },
   {
     slug: 'statutory-sick-pay-calculator',
+    updated: '2027-01-02',
     nav: 'Sick pay',
     title: 'SSP Calculator UK 2026/27: Statutory Sick Pay Rates',
     description: 'Work out Statutory Sick Pay under the rules that began in April 2026: paid from the first day, at £123.25 a week or 80% of your pay if that is lower.',
@@ -304,7 +312,9 @@ ${table('Sick pay for one full week off, 2026 to 2027', ['Weekly pay', 'Weekly r
 <h2>What happens in April 2027</h2>
 <p>The government has proposed a flat rate of £127.55 a week for 2027 to 2028. The calculator uses it for sick days from 6 April 2027. We will update this page when the final rate is confirmed.</p>
 <h2>Who cannot get it</h2>
-<p>You cannot get Statutory Sick Pay while you get Statutory Maternity Pay, or once you have used the full 28 weeks. Your company may have its own sick pay scheme that pays more, so check your contract.</p>`,
+<p>You cannot get Statutory Sick Pay while you get Statutory Maternity Pay, or once you have used the full 28 weeks. Your company may have its own sick pay scheme that pays more, so check your contract.</p>
+<h2>Working for the NHS</h2>
+<p>Most NHS staff get full pay and then half pay from their contract, with Statutory Sick Pay counted inside it. Use the <a href="/nhs-sick-pay-calculator/">NHS sick pay calculator</a> to see how long each part lasts.</p>`,
     sources: ['ssp', 'sspe', 'rates', 'next'],
   },
   {
@@ -936,6 +946,81 @@ ${table('How many 11.5-hour shifts your leave covers, England, with 8 bank holid
     sources: ['nhs', 'holCarry', 'holLeave', 'scotLeave', 'scotHours', 'walesLeave', 'bank'],
   },
   {
+    slug: 'nhs-sick-pay-calculator',
+    updated: '2027-01-02',
+    checked: '2027-01-02',
+    nav: 'NHS sick pay',
+    title: 'NHS Sick Pay Calculator 2026/27: Full and Half Pay',
+    description: 'See how long your NHS full pay and half pay last, with earlier sickness taken off and Statutory Sick Pay shown apart. For all four UK nations.',
+    h1: 'NHS sick pay calculator',
+    summary: 'Full pay, half pay and the dates they end, for Agenda for Change staff.',
+    lead: 'See when your full pay and half pay end, and what you are paid before tax. It takes off sick pay you had in the last 12 months.',
+    calc: 'nhsSick',
+    example: { nation: 'england', start: '2027-01-11', end: '2027-07-31', serviceBy: 'known', service: '2', before: 'none', band: '5', years: '2', time: 'full', zone: 'none', extras: 0, injury: 'no' },
+    form: `<div class="pair">${date('start', 'First day off sick', '2027-01-11')}${date('end', 'Last day, or your best guess', '2027-07-31')}</div>
+${select('nation', 'Where you work', NATIONS.map(([t, v]) => [v, t]), 'england')}
+<div class="pair">${select('serviceBy', 'Your NHS service', [['known', 'I know the total'], ['dates', 'Use my dates']], 'known')}<div data-when="serviceBy:known">${select('service', 'On your first sick day', [['0', 'Under 1 year'], ['1', '1 full year'], ['2', '2 full years'], ['3', '3 or 4 full years'], ['5', '5 full years or more']], '2')}</div></div>
+<p class="hint" data-when="serviceBy:known">Count all NHS employers, not just this one. Leave out service before a break of more than 12 months.</p>
+<div data-when="serviceBy:dates" hidden>${date('jobStart', 'This job started', '', 'If you moved straight from another NHS employer, use the date you joined that one.')}</div>
+<p class="hint" data-when="serviceBy:dates" hidden>Did you leave the NHS and come back? Add the earlier service. If not, leave these empty.</p>
+<div class="pair" data-when="serviceBy:dates" hidden>${date('pastStart', 'Earlier service started', '')}${date('pastEnd', 'Earlier service ended', '')}</div>
+${select('before', 'Other sickness in the 12 months before', [['none', 'None'], ['dates', 'Yes, I have the dates'], ['totals', 'Yes, I know the total days']], 'none')}
+<div data-when="before:dates" hidden><p class="hint">Count weekends. If a period moved from full pay to half pay, enter it as two periods.</p></div>
+${[1, 2, 3].map((n) => `<div class="pair" data-when="before:dates" hidden>${date('from' + n, `Period ${n}: first day`, '')}${date('to' + n, `Period ${n}: last day`, '')}</div>
+<div data-when="before:dates" hidden>${select('paid' + n, `Period ${n}: how it was paid`, [['full', 'Full pay'], ['half', 'Half pay'], ['none', 'No NHS sick pay (not counted)'], ['excluded', 'Work injury or illness (not counted)'], ['excluded2', 'Injury from a violent crime linked to work (not counted)']], 'full')}</div>`).join('\n')}
+<div class="pair" data-when="before:totals" hidden>${num('usedFull', 'Days on full pay', 0, 'Count weekends')}${num('usedHalf', 'Days on half pay', 0, 'Count weekends')}</div>
+<div data-when="before:totals" hidden>${num('sspDays', 'Of these, days that link for Statutory Sick Pay', 0, 'Only count sickness that ended 8 weeks or less before this one.')}</div>
+<div class="pair">${select('band', 'Pay band', [...NHS_BANDS.map((b) => [b, 'Band ' + b]), ['own', 'Type my own pay']], '5')}<div data-when="band:${NHS_BANDS.join(',')}">${select('years', 'Full years in this band', [['0', 'Under 2'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5 or more']], '2')}</div></div>
+<div data-when="band:own" hidden>${num('salary', 'Yearly pay before tax', 33487, 'For your own hours, with any London supplement. Leave out unsocial hours pay.')}</div>
+<div class="group" data-when="band:${NHS_BANDS.join(',')}">${select('time', 'Working hours', [['full', 'Full time'], ['part', 'Part time']], 'full')}
+<div data-when="time:part" hidden>${num('hours', 'Contracted hours a week', 30)}</div>
+<div data-when="nation:england">${select('zone', 'London supplement', [['none', 'None'], ['inner', 'Inner London'], ['outer', 'Outer London'], ['fringe', 'Fringe']], 'none')}</div></div>
+${num('extras', 'Regular extra pay a month', 0, 'Nights, weekends and regular on-call. Use your average for the 3 months before you were sick.')}
+${select('injury', 'Did your NHS work cause this sickness?', [['no', 'No'], ['yes', 'Yes']], 'no')}`,
+    button: 'Work out my NHS sick pay',
+    body: `<h2>NHS sick pay entitlement by length of service</h2>
+<p>NHS sick pay depends on how long you have worked for the NHS. You get <strong>1 month of full pay and 2 months of half pay</strong> in your first year. This rises to <strong>6 months of full pay and 6 months of half pay</strong> after 5 years. The scale is the same in England, Scotland, Wales and Northern Ireland.</p>
+${table('NHS sick pay in any 12 months', ['Your NHS service', 'Full pay', 'Half pay'], [['First year', '1 month', '2 months'], ['Second year', '2 months', '2 months'], ['Third year', '4 months', '4 months'], ['Fourth and fifth years', '5 months', '5 months'], ['After 5 full years', '6 months', '6 months']])}
+<p>What counts is your service on the first day you are sick. This page is for Agenda for Change staff. Doctors, dentists and very senior managers have different contracts, and bank workers often do too.</p>
+<h2>NHS sick pay and Statutory Sick Pay are different</h2>
+<p>NHS sick pay comes from your contract. Statutory Sick Pay (SSP) is the legal minimum, paid for up to 28 weeks. For 2026 to 2027 it is £123.25 a week, or 80% of your average pay if that is lower.</p>
+<ul><li><strong>On full pay:</strong> SSP is already inside your full pay. You do not get it on top.</li><li><strong>On half pay:</strong> SSP is added to half pay, but the two together can never be more than full pay.</li><li><strong>After NHS sick pay ends:</strong> you get SSP alone if any of your 28 weeks are left.</li></ul>
+<p>SSP starts on your first sick day, so 28 weeks can run out while you are still on half pay. Your pay then drops to half pay only. To check SSP by itself, use the <a href="/statutory-sick-pay-calculator/">Statutory Sick Pay calculator</a>.</p>
+<h2>How much you get on half pay</h2>
+${table('Full-time basic pay for one month in England, 2026 to 2027, before tax', ['Band, starting pay', 'Full pay', 'Half pay', 'Half pay plus SSP'], ['2', '3', '4', '5', '6', '7', '8a'].map((b) => { const m = nhsPay({ band: b }).basic / 12; return ['Band ' + b, gbp(m), gbp(m / 2), gbp(Math.min(m, m / 2 + (123.25 * 52) / 12))]; }))}
+<p>This counts SSP as 52 weeks ÷ 12. For other bands, pay points and normal take-home pay, use the <a href="/nhs-pay-calculator/">NHS pay calculator</a>.</p>
+<h2>When does NHS sick pay reset?</h2>
+<p>It does not reset on 1 April or on your work anniversary. On the first day of each new absence, your employer looks back over the 12 months before it. Paid sick days in those 12 months are taken off your entitlement. Older days no longer count.</p>
+<p>So your entitlement comes back bit by bit, as old sick days pass the 12-month mark. If you have had no paid sickness for 12 months, you have your full entitlement again.</p>
+<h3>Example</h3>
+<p>You have 5 years of service and go off sick on 11 January 2027. Your employer looks at 11 January 2026 to 10 January 2027. You were off on full pay from 1 December 2025 to 31 January 2026. Only the 21 days from 11 January count. Your 6 months of full pay is 181 days from 11 January, so you have <strong>${exSickUsed.fullDays} days of full pay</strong> left, up to ${day(exSickUsed.fullEnd)}. Six months of half pay follows.</p>
+<h2>Sickness that does not count against you</h2>
+<p>These earlier absences are not taken off your entitlement:</p>
+<ul><li>Sickness you were not paid for.</li><li>An injury or illness caused wholly or mainly by your NHS work.</li><li>An injury from a violent crime that happened off duty but was linked to your job. It must have led to a criminal injuries payment, or missed one only for the reasons the handbook allows.</li></ul>
+<p>Your employer decides if an absence fits one of these. Ask for it to be recorded that way, because it affects any sick pay you need later.</p>
+<h2>Which NHS service counts</h2>
+<p>The handbook calls it reckonable service. It is not the same as your time with your current trust or health board.</p>
+<ul><li>Continuous service with any NHS employer counts.</li><li>If you left the NHS and came back, earlier service counts for sick pay when the break was <strong>12 months or less</strong>. We count the time worked, not the break.</li><li>If your job moved out of the NHS to another provider of NHS services and you came back, that time can count too.</li><li>Your employer can choose to count relevant work outside the NHS.</li></ul>
+<p>Annual leave is different. For leave, earlier NHS service counts however long the break was. See the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a>.</p>
+<h2>Are nights and weekends included?</h2>
+<p>This is the main difference between the four nations.</p>
+${table('What full pay means when you are sick', ['Nation', 'Regular unsocial hours and other extras'], [['England', 'Not included. Full pay is basic pay plus any London supplement.'], ['Wales', 'Not paid for the first week, then included.'], ['Scotland', 'Included from the first day.'], ['Northern Ireland', 'Included from the first day.']])}
+<p>If your NHS work caused the sickness and your employer agrees, extras are included from the first day in England and Wales too. England also protects staff who were in post on 30 June 2018 and have basic pay of £18,160 or less. Pay protection agreed by your employer can be part of full pay in England. If you have it, choose “Type my own pay” and add it in.</p>
+<p>In Wales, extras are backdated to the first day if you are diagnosed with a terminal illness. The calculator does not do this. Some ambulance staff are on older terms.</p>
+<h2>Worked example: 2 years of service</h2>
+<p>You are a full-time band 5 nurse in England, paid ${gbp0(exSickPay.basic)} a year, with 2 full years of service. You are off from 11 January to 31 July 2027 and had no other sickness. You are in your third year, so you get 4 months of each.</p>
+${table('Pay before tax, 11 January to 31 July 2027', ['Part', 'Dates', 'Amount'], [['Full pay', `11 January to ${day(exSick.fullEnd)}`, gbp(exSick.sum.full)], ['Half pay plus SSP', `${day(exSick.halfStart)} to 31 July 2027`, gbp(exSick.sum.half)], ['Total', `${exSick.days.full + exSick.days.half} days`, gbp(exSick.total)]])}
+<p>SSP lasts 28 weeks, to ${day(exSick.sspEnd)}, so the last few days are half pay only. Of the total, ${gbp(exSick.statutory)} is SSP and ${gbp(exSick.contractual)} is NHS sick pay.</p>
+<h2>What happens when sick pay runs out</h2>
+<p>Your employer can choose to extend full or half pay, for example if you are expected back soon. If you have been off for 12 months in a row, half pay should restart when your employer is late holding the final review meeting. It is not backdated.</p>
+<p>Employers can end your job before your sick pay has run out, after looking at other options and following their policy. If this could happen to you, speak to your union or <a href="https://www.acas.org.uk/contact">Acas</a>, or the <a href="https://www.lra.org.uk/">Labour Relations Agency</a> in Northern Ireland.</p>
+<p>If your work caused the sickness, ask about injury allowance. It can top up reduced pay to 85% for up to 12 months.</p>
+<h2>How we work it out, and what is left out</h2>
+<ul><li><strong>Months are an estimate.</strong> The handbook gives months, not days. We count calendar months from your first sick day, then take off earlier sick days one for one, weekends included. Your payroll team may use working days or hours.</li><li>Pay for a day is your monthly pay ÷ the days in that month. SSP for a day is the weekly rate ÷ 7.</li><li>Earlier days on full pay come off full pay, and days on half pay come off half pay.</li><li>Your pay stays at today’s rate. A pay rise during your absence would change it.</li><li>All figures are before tax. Tax depends on your pay for the whole year, so we do not guess your take-home pay. Income Tax and National Insurance are taken off sick pay as normal.</li><li>It does not cover injury allowance, compensation from someone else, sport as a job, or money already taken from your pay, such as a lease car.</li></ul>
+<p>Sickness meetings, stages and triggers are not part of sick pay. Each employer has its own policy for those, and Scotland and Wales have national ones. Ask HR for yours.</p>`,
+    sources: ['nhs', 'scotBook', 'walesSick', 'ssp', 'sspe', 'rates', 'next', 'nhsScale', 'scotScale', 'walesScale', 'niScale'],
+  },
+  {
     slug: 'nhs-redundancy-calculator',
     nav: 'NHS redundancy',
     title: 'NHS Redundancy Calculator 2026/27: Pay and Tax',
@@ -977,6 +1062,7 @@ ${table('Full-time staff at the top of the band, England 2026 to 2027, before ta
   },
   {
     slug: 'nhs-maternity-pay-calculator',
+    updated: '2027-01-02',
     nav: 'NHS maternity',
     title: 'NHS Maternity Pay Calculator 2026/27: Full and Half Pay',
     description: 'See NHS maternity pay week by week: 8 weeks full pay, 18 weeks half pay plus SMP, then 13 weeks SMP. Also shows it spread over 12 months.',
@@ -1007,6 +1093,7 @@ ${table('Full-time staff at the top of the band, England, at 2026 to 2027 rates,
 <p>NHS Scotland has its own policy. Use its <a href="https://workforce.nhs.scot/calculators/maternity-leave-calculator/">official maternity leave calculator</a>.</p>
 <h2>Annual leave while you are away</h2>
 <p>You keep building up annual leave during maternity leave. To see how much, use the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a>.</p>
+<p>Sickness that is not part of your maternity leave has its own rules. See the <a href="/nhs-sick-pay-calculator/">NHS sick pay calculator</a>.</p>
 <h2>NHS lease cars and salary sacrifice</h2>
 <p>Salary sacrifice lowers your pay, so it can also lower your maternity pay. This includes a car from an NHS scheme. See the <a href="/car-salary-sacrifice-calculator/">car salary sacrifice calculator</a>, and ask your payroll team how your trust handles it.</p>`,
     sources: ['nhs', 'smp', 'rates', 'next'],
