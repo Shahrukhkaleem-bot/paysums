@@ -39,6 +39,10 @@ Object.assign(src, {
   evFuture: [GOV + 'government/publications/budget-2026-overview-of-tax-legislation-and-rates-ootlar/annex-a-rates-and-allowances', 'Budget 2026: rates and allowances'],
   loan: [GOV + 'repaying-your-student-loan/what-you-pay', 'Student loan repayments'],
   wpen: [GOV + 'workplace-pensions/what-you-your-employer-and-the-government-pay', 'Workplace pensions: what you, your employer and the government pay'],
+  annual: [GOV + 'tax-on-your-private-pension/annual-allowance', 'Annual allowance for pension saving'],
+  leavePen: [GOV + 'workplace-pensions/changing-jobs-and-taking-leave', 'Workplace pensions when you take leave'],
+  lowPen: [GOV + 'government/publications/low-earners-pension-payment/low-earners-pension-payment-what-you-need-to-know', 'Low earner’s pension payment'],
+  ltdPen: [GOV + 'hmrc-internal-manuals/business-income-manual/bim46035', 'HMRC manual: company pension payments for directors'],
   aeBand: [GOV + 'government/publications/review-of-the-automatic-enrolment-earnings-trigger-and-qualifying-earnings-band-for-202627/review-of-the-automatic-enrolment-earnings-trigger-and-qualifying-earnings-band-for-202627', 'Automatic enrolment earnings limits 2026 to 2027'],
   aeBand27: [GOV + 'government/publications/review-of-the-automatic-enrolment-earnings-trigger-and-qualifying-earnings-band-for-2027-to-2028/review-of-the-automatic-enrolment-earnings-trigger-and-qualifying-earnings-band-for-2027-to-2028', 'Automatic enrolment earnings limits 2027 to 2028'],
   empAllow: [GOV + 'claim-employment-allowance', 'Employment Allowance'],
@@ -437,10 +441,11 @@ ${table('Extra National Insurance a year from April 2029, at today’s rates', [
   },
   {
     slug: 'car-salary-sacrifice-calculator',
+    updated: '2027-01-02',
     nav: 'Car salary sacrifice',
     checked: '2026-12-31',
     title: 'Car Salary Sacrifice Calculator UK 2026/27: EV and Hybrid',
-    description: 'See what a salary sacrifice car really costs each month after tax, now and up to 2030. For electric, plug-in hybrid and petrol cars.',
+    description: 'Salary sacrifice car calculator: see the real monthly cost after tax, now and up to 2030. For electric, plug-in hybrid and petrol cars.',
     h1: 'Car salary sacrifice calculator',
     summary: 'The real monthly cost of an electric, hybrid or petrol car, now and up to 2030.',
     lead: 'Enter the figures from your quote to see what the car really costs you each month, and how that changes as car tax goes up.',
@@ -460,6 +465,13 @@ ${num('own', 'Monthly cost if you got the car yourself', 0, 'Optional. Add insur
 <p>So the real cost is: <strong>pay you give up − tax and National Insurance saved + tax on the car</strong>.</p>
 <h3>Example: an electric car</h3>
 <p>Alex earns £40,000 and gives up £450 a month for an electric car with a list price of £32,000. Each month Alex saves ${gbp0(exEv.taxSaved / 12)} in Income Tax and ${gbp0(exEv.niSaved / 12)} in National Insurance. The tax on the car is ${gbp(exEv.years[0].carTax / 12)}. The car costs Alex <strong>${gbp(exEv.years[0].cost / 12)}</strong> a month, not £450.</p>
+<h2>Salary sacrifice car examples</h2>
+${table('Real monthly cost of an electric car, 2026 to 2027', ['Pay given up a month', 'List price', '£30,000 salary', '£40,000', '£60,000'], [[300, 25000], [400, 30000], [500, 35000], [600, 42000], [700, 50000]].map(([monthly, listPrice]) => ['£' + monthly, gbp0(listPrice), ...[30000, 40000, 60000].map((salary) => { const x = carSacrifice({ salary, monthly, listPrice }); return x.hourly < RATES.minimumWage21.april2026 ? 'Not allowed' : gbp(x.years[0].cost / 12); })]))}
+<p>“Not allowed” means pay would drop below the minimum wage for someone aged 21 or over who works 37.5 hours a week. The list prices are examples, so use the figures on your own quote.</p>
+<h2>How much pay can you give up?</h2>
+<p>Your pay after the car must still be at least the minimum wage. That sets a limit, and the limit drops when the minimum wage goes up to ${gbp(RATES.minimumWage21.april2027)} in April 2027. Leave some room, or your scheme may turn you down.</p>
+${table('Most you could give up each month, aged 21 or over on 37.5 hours a week', ['Salary', 'Until March 2027', 'From April 2027'], [27000, 28000, 30000, 32000, 35000, 40000].map((salary) => [gbp0(salary), ...[RATES.minimumWage21.april2026, RATES.minimumWage21.april2027].map((wage) => gbp0(Math.floor((salary - wage * 52 * 37.5) / 12)))]))}
+<p>Other salary sacrifice, such as a pension, uses up the same room.</p>
 <h2>Cost of a £450 a month electric car by salary</h2>
 ${table('Real monthly cost, electric car with a £32,000 list price', ['Salary', '2026 to 2027', '2028 to 2029', '2029 to 2030'], [35000, 40000, 50000, 60000, 80000, 110000].map((salary) => { const y = carSacrifice({ salary, monthly: 450, listPrice: 32000 }).years; return [gbp0(salary), gbp(y[0].cost / 12), gbp(y[2].cost / 12), gbp(y[3].cost / 12)]; }))}
 <p>These are for England, Wales and Northern Ireland, if tax bands stay the same. The saving is bigger if you pay 40% tax.</p>
@@ -474,10 +486,18 @@ ${table('Percentage of the list price you are taxed on', ['Type of car', '2026/2
 <h2>Is car salary sacrifice worth it?</h2>
 <p>Compare it with the full cost of getting the same car yourself. Many schemes include insurance, servicing and tyres, so add those to your own figure. The calculator shows the difference if you fill in the last box.</p>
 <p>It is more likely to be worth it if you want a new electric car, pay 40% tax and expect to stay in your job. An older car that you buy yourself may still cost less overall.</p>
+<h3>Advantages</h3>
+<ul><li>You save Income Tax and National Insurance on the pay you give up.</li><li>Tax on electric cars is low, at 4% of the list price this year.</li><li>Many schemes include insurance, servicing and breakdown cover in one payment.</li></ul>
+<h3>Disadvantages</h3>
+<ul><li>You do not own the car, and leaving early can be expensive.</li><li>A lower salary can reduce your pension, maternity pay and how much you can borrow for a mortgage.</li><li>Car tax goes up every year until at least 2030.</li></ul>
+<h2>Is a salary sacrifice car a company car?</h2>
+<p>Yes, for tax. Your employer provides the car and HMRC taxes it in the same way. The tax is normally taken through your tax code, so your code will change after you get the car.</p>
+<h2>What happens if you leave your job?</h2>
+<p>The car goes back, because the lease is with your employer. You may have to pay an early return charge. Some schemes include cover for redundancy, long-term sickness or parental leave, but often not for the first few months. Ask for the charge in writing for each year of the lease.</p>
 <h2>What to check before you sign</h2>
-<ul><li><strong>Leaving your job.</strong> Ask what you pay if you resign, are made redundant or go on long-term sick or parental leave.</li><li><strong>Minimum wage.</strong> Your pay cannot fall below it after the car is taken off.</li><li><strong>Pension.</strong> Ask if your pension is worked out on your old or your new salary.</li><li><strong>Maternity and sick pay.</strong> A lower salary can reduce them. See the <a href="/maternity-pay-calculator/">maternity pay calculator</a>.</li><li><strong>Mileage and damage.</strong> Check the mileage limit and the charges when you hand the car back.</li><li><strong>Pay per mile.</strong> The government plans to charge 3p a mile for electric cars and 1.5p for plug-in hybrids from April 2028. For 8,000 miles in an electric car, that is £240 a year. Ask who pays it.</li></ul>
+<ul><li><strong>Minimum wage.</strong> Your pay cannot fall below it after the car is taken off.</li><li><strong>Pension.</strong> Ask if your pension is worked out on your old or your new salary.</li><li><strong>Maternity and sick pay.</strong> A lower salary can reduce them. See the <a href="/maternity-pay-calculator/">maternity pay calculator</a>.</li><li><strong>Mileage and damage.</strong> Check the mileage limit and the charges when you hand the car back.</li><li><strong>Pay per mile.</strong> The government plans to charge 3p a mile for electric cars and 1.5p for plug-in hybrids from April 2028. For 8,000 miles in an electric car, that is £240 a year. Ask who pays it.</li></ul>
 <h2>Car salary sacrifice in the NHS</h2>
-<p>The tax works in the same way. The big difference is your pension: pay you give up does not count towards your NHS Pension. You pay less into it, and you build up less pension while you have the car.</p>
+<p>You usually get an NHS car through the scheme your trust or board has chosen. The tax works in the same way. You can use this calculator with your NHS salary from the <a href="/nhs-pay-calculator/">NHS pay calculator</a>. The big difference is your pension: pay you give up does not count towards your NHS Pension. You pay less into it, and you build up less pension while you have the car.</p>
 <p>If you have benefits in the older 1995 or 2008 sections, giving up pay in the years before you retire can have a bigger effect. Ask your payroll or pensions team before you sign.</p>
 <h2>Can you keep the car at the end?</h2>
 <p>Normally you hand it back. Some schemes offer to sell it to you, but you do not own it during the lease.</p>
@@ -491,8 +511,8 @@ ${table('Percentage of the list price you are taxed on', ['Type of car', '2026/2
     updated: '2027-01-02',
     nav: 'Pension contributions',
     checked: '2026-12-31',
-    title: 'Pension Contribution Calculator UK 2026/27: Workplace',
-    description: 'See how much you, your employer and tax relief put into your workplace pension each month, and how much your take-home pay falls.',
+    title: 'Pension Contribution Calculator UK 2026/27 With Tax Relief',
+    description: 'Work out your workplace pension contributions from your salary: what you pay, what your employer pays, your tax relief and your new take-home pay.',
     h1: 'Pension contribution calculator',
     summary: 'What you, your employer and tax relief pay into your workplace pension.',
     lead: 'See what goes into your workplace pension each month, who pays it, and how much your take-home pay falls.',
@@ -506,34 +526,47 @@ ${select('method', 'How you get tax relief', [['net', 'Net pay (before tax)'], [
 <p class="hint">Your payslip, employer or pension provider can tell you this.</p>
 ${select('nation', 'Where you live', [['uk', 'England, Wales or NI'], ['scotland', 'Scotland']], 'uk')}`,
     button: 'Work out my contributions',
-    body: `<h2>How much do you and your employer have to pay?</h2>
+    body: `<h2>How to calculate pension contributions</h2>
+<ol><li>Find the pay that counts. In most schemes it is your salary minus £6,240, up to a salary of £50,270. Some schemes count all of your pay.</li>
+<li>Multiply it by your percentage. This is your contribution.</li>
+<li>Multiply it by your employer’s percentage and add the two together.</li></ol>
+<p>Example: Sam earns £30,000. The pay that counts is £30,000 − £6,240 = ${gbp0(exPen.base)}. Sam’s 5% is ${gbp0(exPen.own)} a year, and the employer’s 3% is ${gbp0(exPen.company)}. Together that is <strong>${gbp0(exPen.total)}</strong> a year, or ${gbp(exPen.total / 12)} a month.</p>
+<p>Sam’s contribution is taken before tax, so take-home pay falls by only ${gbp0(exPen.drop)} a year.</p>
+<h2>Minimum pension contributions</h2>
 <p>If your employer enrols you automatically, at least 8% of your qualifying earnings must go into your pension:</p>
 ${table('Minimum workplace pension contributions', ['Who pays', 'Share'], [['You, including tax relief', '5%'], ['Your employer', '3%'], ['Total', '8%']])}
-<p>Many employers pay more than 3%. If yours pays more, you may be allowed to pay less than 5%, as long as the total is at least 8%.</p>
+<p>Many employers pay more than 3%. If yours does, you may be allowed to pay less than 5%, as long as the total is at least 8%.</p>
 <h2>What are qualifying earnings?</h2>
-<p>In most schemes, the percentages apply only to the part of your pay between £6,240 and £50,270 a year. These limits stay the same in 2027 to 2028. Overtime, bonuses, and sick or maternity pay all count.</p>
-<h3>Example</h3>
-<p>Sam earns £30,000. The part that counts is £30,000 − £6,240 = ${gbp0(exPen.base)}. Sam’s 5% is ${gbp0(exPen.own)} a year, and the employer’s 3% is ${gbp0(exPen.company)}. Together that is <strong>${gbp0(exPen.total)}</strong> a year.</p>
-<p>Sam’s contribution is taken before tax, so take-home pay falls by only ${gbp0(exPen.drop)} a year.</p>
+<p>They are the part of your pay between £6,240 and £50,270 a year. These limits stay the same in 2027 to 2028. Overtime, bonuses, and sick or maternity pay all count.</p>
 <h2>Pension contributions by salary</h2>
 ${table('Each month at the minimum 5% and 3%, on qualifying earnings', ['Salary', 'You, with tax relief', 'Employer', 'Total', 'Take-home falls by'], [15000, 20000, 25000, 30000, 35000, 40000, 50000, 60000].map((salary) => { const r = pensionContribution({ salary, employee: 5, employer: 3 }); return [gbp0(salary), gbp(r.own / 12), gbp(r.company / 12), gbp(r.total / 12), gbp(r.drop / 12)]; }))}
 <p>The last column is for net pay schemes in England, Wales and Northern Ireland.</p>
 <p>If you work part time, use your real pay and not the full-time salary. The <a href="/pro-rata-salary-calculator/">pro rata salary calculator</a> works it out.</p>
+<h2>What if you pay in a higher percentage?</h2>
+${table('£30,000 salary, paid on all of your pay, each month', ['You pay', 'Into your pension from you', 'Take-home falls by'], [3, 5, 6, 8, 10, 12, 15].map((employee) => { const x = pensionContribution({ salary: 30000, employee, employer: 3, basis: 'all' }); return [employee + '%', gbp(x.own / 12), gbp(x.drop / 12)]; }))}
+<p>If you pay 20% tax, each £100 you put in costs you £80. If you pay 40% tax, it costs £60. Ask if your employer matches extra payments, because that is added on top.</p>
 <h2>How pension tax relief works</h2>
 <ul><li><strong>Net pay.</strong> Your contribution comes out of your pay before tax. You get all your tax relief straight away.</li><li><strong>Relief at source.</strong> Your contribution comes out after tax. You pay £80 and your pension provider adds £20.</li><li><strong>Salary sacrifice.</strong> You accept a lower salary and your employer pays the money in. You save National Insurance as well as tax.</li></ul>
 <p>To compare them in more detail, use the <a href="/salary-sacrifice-calculator/">salary sacrifice calculator</a>.</p>
-<h3>If you pay 40% tax or more</h3>
-<p>With relief at source, only 20% is added for you. You need to claim the rest from HMRC. For example, on a £60,000 salary, paying in 5% of all your pay is ${gbp0(ex40.own)} a year. You can claim another <strong>${gbp0(ex40.claim)}</strong>.</p>
+<h3>Higher-rate tax relief</h3>
+<p>With relief at source, only 20% is added for you. You need to claim the rest from HMRC, either online or on your tax return. For example, on a £60,000 salary, paying in 5% of all your pay is ${gbp0(ex40.own)} a year. You can claim another <strong>${gbp0(ex40.claim)}</strong>.</p>
 <h3>If you do not pay Income Tax</h3>
-<p>With relief at source you still get the 20% added. With net pay you do not get tax relief if you earn less than £12,570.</p>
+<p>With relief at source you still get the 20% added. With net pay there is no tax to save, so nothing is added at the time. For 2024 to 2025 onwards, HMRC makes a yearly <strong>low earner’s pension payment</strong> to make up for this. HMRC contacts you if you are due it.</p>
 <h2>Who is enrolled automatically?</h2>
 <p>Your employer must enrol you if you are aged from 22 up to State Pension age, earn at least £10,000 a year, and usually work in the UK. If you earn less, you can still ask to join.</p>
 <p>You can opt out. If you do, you normally lose what your employer pays in.</p>
-<h2>Limits on what you can pay in</h2>
-<p>You get tax relief on your own contributions up to 100% of what you earn in a year. There is also a limit of £60,000 a year for most people, which includes what your employer pays. You may be able to use allowance left over from the last 3 years.</p>
+<h2>Maximum pension contributions</h2>
+<p>You get tax relief on your own contributions up to 100% of what you earn in a year. There is also an annual allowance of £60,000, which includes what your employer pays. You may be able to use allowance left over from the last 3 years.</p>
+<p>The allowance can be lower if you have already taken money from a pension pot, or if your income is over £200,000.</p>
+<h2>NHS pension contributions</h2>
+<p>The NHS Pension works differently. In England and Wales you pay from ${NHS_PENSION.england[0][1]}% to ${NHS_PENSION.england.at(-1)[1]}% of your pay, depending on how much you earn. Your pension is based on your pay and not on a pot of money. The <a href="/nhs-pay-calculator/">NHS pay calculator</a> shows the exact amount for every band.</p>
+<h2>Pension contributions on maternity leave</h2>
+<p>While you get maternity pay, you pay your percentage of that lower amount. Your employer still pays as if you were on your normal salary. If you are not being paid, your employer must keep paying in for the first 26 weeks. The <a href="/maternity-pay-calculator/">maternity pay calculator</a> shows your pay week by week.</p>
+<h2>Limited company directors</h2>
+<p>If you run a limited company, it can pay into your pension as your employer. HMRC normally allows this as a business cost, as long as your total pay package is reasonable for the work you do. The £60,000 allowance still applies. The 100% of earnings limit is only for money you pay in yourself.</p>
 <h2>What this calculator assumes</h2>
-<p>It treats this job as your only income and assumes the same pay all year. It is for schemes where you build up a pot of money. The NHS, teachers and other public sector pensions have their own rates. NHS staff can use the <a href="/nhs-pay-calculator/">NHS pay calculator</a>. It does not predict what your pension will be worth.</p>`,
-    sources: ['wpen', 'aeBand', 'aeBand27', 'penRelief', 'it', 'scotTax', 'rates'],
+<p>It treats this job as your only income and assumes the same pay all year. It is for schemes where you build up a pot of money. The NHS, teachers, civil service and councils have their own rates. It does not predict what your pension will be worth.</p>`,
+    sources: ['wpen', 'aeBand', 'aeBand27', 'penRelief', 'annual', 'lowPen', 'leavePen', 'ltdPen', 'nhsPen', 'it', 'scotTax', 'rates'],
   },
   {
     slug: 'employer-cost-calculator',

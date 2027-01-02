@@ -232,7 +232,7 @@ export const calculators = {
     if (!r.base) return fail('salary', 'The first £6,240 a year does not count in this kind of scheme. Enter a higher salary, or choose “All of my pay”.');
     const notes = [];
     if (r.claim) notes.push(`You can claim another <strong>${gbp(r.claim)}</strong> a year in tax relief from HMRC. It is not added for you.`);
-    if (v.method === 'net' && r.own && !r.taxSaved) notes.push('You get no tax relief here, because you do not earn enough to pay Income Tax.');
+    if (v.method === 'net' && r.own && !r.taxSaved) notes.push('You do not pay Income Tax on this salary, so there is no tax to save. HMRC may send you a yearly top-up, called the low earner’s pension payment.');
     if (v.method === 'sacrifice') notes.push('Your pay cannot go below the minimum wage. Check this with the <a href="/salary-sacrifice-calculator/">salary sacrifice calculator</a>.');
     if (v.basis === 'band' && (v.employer < 3 || v.employee + v.employer < 8)) notes.push('This is below the legal minimum for most schemes: 8% in total, with at least 3% from your employer.');
     if (v.salary < 10000) notes.push('You earn less than £10,000 a year, so your employer does not have to enrol you automatically. You can ask to join.');
@@ -246,6 +246,7 @@ export const calculators = {
       ['Take-home pay falls by', `${gbp(r.drop / 12)} a month`],
       ['Pay the percentages apply to', `${gbp(r.base)} a year`],
       ['Total into your pension', `${gbp(r.total)} a year`],
+      ['Total as a share of your salary', `${round2((r.total / v.salary) * 100)}%`],
     ], notes) };
   },
 
