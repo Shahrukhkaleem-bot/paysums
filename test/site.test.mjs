@@ -51,14 +51,15 @@ test("every calculator has its own share image and links from the text of two ot
   }
 });
 
-test('every calculator names its publisher, shows its update date and links to the trust pages', () => {
+test('every calculator names its author and publisher, shows its update date and links to the trust pages', () => {
   const tools = paths.filter((p) => html[p].includes('data-calc='));
   assert.ok(tools.length >= 17);
   for (const slug of tools) {
     const text = html[slug];
     const graph = JSON.parse(text.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1])['@graph'];
     const page = graph.find((n) => n['@type'] === 'WebPage');
-    assert.ok(graph.some((n) => n['@type'] === 'Organization' && n['@id'] === page.author['@id'] && n.publishingPrinciples), slug);
+    assert.ok(graph.some((n) => n['@type'] === 'Organization' && n['@id'] === page.publisher['@id'] && n.publishingPrinciples), slug);
+    assert.ok(page.author['@type'] === 'Person' && text.includes(`>${page.author.name}</a>`), slug);
     assert.ok(text.includes(`<time datetime="${page.dateModified}">`), slug);
     for (const link of ['/about/', '/how-we-check/', '/contact/']) assert.ok(text.includes(`href="${link}"`), slug + link);
   }

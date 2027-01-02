@@ -124,13 +124,14 @@ const write = (slug, html) => {
 };
 const site = { '@type': 'WebSite', '@id': `${url('')}#website`, name: cfg.name, url: url('') };
 const publisher = { '@type': 'Organization', '@id': `${url('')}#organization`, name: cfg.name, url: url('') };
-const organization = { ...publisher, logo: `${base}/assets/icon-180.png`, description: 'Free UK pay and leave calculators, independent of the government and the NHS.', publishingPrinciples: url('how-we-check'),
+const author = { '@type': 'Person', '@id': `${url('about')}#author`, name: cfg.author, jobTitle: 'Web developer', url: url('about') };
+const organization = { ...publisher, logo: `${base}/assets/icon-180.png`, description: 'Free UK pay and leave calculators, independent of the government and the NHS.', publishingPrinciples: url('how-we-check'), founder: { '@id': author['@id'] },
   ...(cfg.contactEmail ? { email: cfg.contactEmail, contactPoint: { '@type': 'ContactPoint', contactType: 'corrections', email: cfg.contactEmail, url: url('contact') } } : {}) };
 // A page can carry its own date, so changing one page does not re-date the rest.
 const infoChanged = { '': '2027-01-02', about: '2027-01-02', 'how-we-check': '2027-01-02' };
 const changed = (slug) => pages.find((p) => p.slug === slug)?.updated || infoChanged[slug] || cfg.updated;
-const byline = (slug) => `<p class="by">By <a href="/about/">${cfg.name}</a>. Page updated on <time datetime="${changed(slug)}">${day(changed(slug))}</time>. <a href="/how-we-check/">How we check</a></p>`;
-const webPage = (slug, name) => ({ '@type': 'WebPage', '@id': url(slug), url: url(slug), name, inLanguage: 'en-GB', isPartOf: site, author: { '@id': publisher['@id'] }, publisher, dateModified: changed(slug) });
+const byline = (slug) => `<p class="by">By <a href="/about/">${cfg.author}</a>. Page updated on <time datetime="${changed(slug)}">${day(changed(slug))}</time>. <a href="/how-we-check/">How we check</a></p>`;
+const webPage = (slug, name) => ({ '@type': 'WebPage', '@id': url(slug), url: url(slug), name, inLanguage: 'en-GB', isPartOf: site, author, publisher, dateModified: changed(slug) });
 const crumb = (slug, name) => ({ '@type': 'BreadcrumbList', itemListElement: [
   { '@type': 'ListItem', position: 1, name: 'Home', item: url('') },
   { '@type': 'ListItem', position: 2, name, item: url(slug) },
@@ -253,7 +254,7 @@ write('about', layout({
   schema: [{ ...webPage('about', `About ${cfg.name}`), '@type': 'AboutPage', mainEntity: { '@id': publisher['@id'] } }, organization, crumb('about', `About ${cfg.name}`)],
   main: `${head(`About ${cfg.name}`, 'Free calculators that show what you should be paid, and how the sum was done.')}<div class="wrap"><article class="copy solo">
 <h2>Why this site exists</h2><p>UK pay rules are public, but they are spread over many pages and change every year. ${cfg.name} puts one rule on each page, does the sum for you and links to the official page it came from, so you can check it yourself.</p>
-<h2>Who runs it</h2><p>${cfg.name} is run by one independent web developer. It is not part of the government, the NHS, a trade union or a payroll company. We are not accountants, solicitors or financial advisers. That is why every calculator links to its sources and is tested before it goes live.</p>
+<h2>Who runs it</h2><p>${cfg.name} is made and run by ${cfg.author}, an independent web developer. It is not part of the government, the NHS, a trade union or a payroll company. ${cfg.author} is not an accountant, solicitor or financial adviser. That is why every calculator links to its sources and is tested before it goes live.</p>
 <h2>How we work</h2><ul><li>Rates and rules come from official pages, such as GOV.UK and NHS Employers.</li><li>Automatic tests run before every change. If one fails, the change is not published.</li><li>Each page shows when its figures were last checked.</li><li>We list <a href="/how-we-check/#s-corrections">corrections</a> in public.</li></ul>
 <p>Read more about <a href="/how-we-check/">how we check the figures</a>.</p>
 <h2>How it is paid for</h2><p>The site is free and you do not need an account. It has no adverts, and nobody pays us to link to them or to change a figure. If we add adverts later, we will say so here and on the <a href="/privacy/">privacy page</a>.</p>
