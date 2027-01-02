@@ -1,4 +1,5 @@
 import {
+  nhsCar,
   RATES, NHS, toDate, validIso, addDays, redundancy, proRata, ssp, maternity,
   holiday, irregularHoliday, inLeaveYear, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice,
   pensionContribution, employerCost, carSacrifice, nhsPay,
@@ -275,6 +276,31 @@ export const calculators = {
     ], notes) };
   },
 
+  nhsCar(v) {
+    const full = NHS.fullTimeHours[v.nation];
+    const part = v.time === 'part';
+    if (part && !(v.hours > 0 && v.hours <= full)) return fail('hours', `Enter your contracted hours, up to ${full} a week.`);
+    if (!(v.monthly > 0)) return fail('monthly', 'Enter the monthly amount on your quote, for example 400.');
+    if (!(v.listPrice > 0)) return fail('listPrice', 'Enter the car’s list price, for example 30000.');
+    if (v.type === 'plugin' && !(v.range >= 1)) return fail('range', 'Enter how many miles it can go on electric power.');
+    const r = nhsCar({ ...v, hours: part ? v.hours : full, years: Number(v.years), pension: v.pension === 'yes' });
+    if (r.pay <= 0) return fail('monthly', 'This is all of your pay or more. Enter a smaller amount.');
+    const now = r.years[0], each = (n) => gbp(n / 12), notes = [];
+    if (r.hourly < RATES.minimumWage21.april2026) notes.push(`<strong>This would not be allowed.</strong> It leaves you with ${gbp(r.hourly)} an hour, and the minimum wage is ${gbp(RATES.minimumWage21.april2026)} if you are 21 or over. The most you could give up is about ${gbp0(r.roomNow)} a month.`);
+    else if (r.hourly < RATES.minimumWage21.april2027) notes.push(`This may be refused. On today’s pay scale it leaves you with ${gbp(r.hourly)} an hour, and the minimum wage goes up to ${gbp(RATES.minimumWage21.april2027)} in April 2027.`);
+    if (r.pensionLost) notes.push(`For each year you have the car, your NHS pension is about <strong>${gbp0(r.pensionLost)} a year</strong> lower for life, before yearly increases.`);
+    if (r.pensionRate < r.rateBefore) notes.push(`Your pension rate drops from ${r.rateBefore}% to ${r.pensionRate}%, because your pay moves into a lower tier.`);
+    return { html: slip('The car costs you each month', each(now.cost), [
+      ['Pay you give up', each(r.given)],
+      ['Income Tax saved', each(r.taxSaved)],
+      ['National Insurance saved', each(r.niSaved)],
+      ...(r.pensionLess ? [['Less paid into your pension', each(r.pensionLess)]] : []),
+      ['Tax to pay on the car', each(now.carTax)],
+      ['Take-home pay before', each(r.before)],
+      ['Take-home pay after', each(r.after)],
+    ], notes) + `<div class="years"><table><caption>Monthly cost if your pay stays the same</caption><thead><tr><th scope="col">Tax year</th><th scope="col">Car tax rate</th><th scope="col">Cost to you</th></tr></thead><tbody>${
+      r.years.map((y) => `<tr><td>${y.year}/${y.year - 1999}</td><td>${y.rate}%</td><td>${each(y.cost)}</td></tr>`).join('')}</tbody></table></div>` };
+  },
   nhsPay(v) {
     const full = NHS.fullTimeHours[v.nation];
     const part = v.time === 'part';

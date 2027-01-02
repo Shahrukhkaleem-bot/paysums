@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity, incomeTax, employeeNi, employerNi, loanRepayment, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS, nhsPay, nhsHourly, nhsPensionRate, NHS_PAY } from '../src/calc.js';
+import { nhsCar, redundancy, redundancyWeeks, proRata, ssp, maternity, maternityDates, validIso, holiday, irregularHoliday, nhsLeave, nhsRedundancy, nhsMaternity, incomeTax, employeeNi, employerNi, loanRepayment, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS, nhsPay, nhsHourly, nhsPensionRate, NHS_PAY } from '../src/calc.js';
 
 // Expected values marked (gov) come from the tests in GOV.UK's own open source calculators.
 test('redundancy matches the GOV.UK test cases (gov)', () => {
@@ -280,4 +280,18 @@ test('NHS take-home pay: worked by hand, pension limits, part time, nights and S
   assert.equal(nhsPay({ band: '5', loan: '2' }).repay, 241.92);
   assert.deepEqual([0, 2, 3, 4, 5].map((years) => nhsPay({ band: '5', years }).salary), [32073, 34592, 34592, 39043, 39043]);
   assert.deepEqual([0, 2, 3].map((years) => nhsPay({ band: '4', years }).salary), [28392, 28392, 31157]);
+});
+test('NHS car: pension, tax and the minimum wage limit', () => {
+  // Band 5 start, £400 a month, £30,000 electric car, worked by hand.
+  // Before: 32,073 - pension 8.3% 2,662.06 - tax 3,368.19 - NI 1,560.24 = 24,482.51.
+  // After: 27,273 - pension 6.5% 1,772.75 - tax on 26,700.25 2,826.05 - NI 1,176.24 = 21,497.96.
+  const r = nhsCar({ band: '5', monthly: 400, listPrice: 30000 });
+  assert.deepEqual([r.before, r.after, r.years[0].cost, r.years[0].carTax], [24482.51, 21497.96, 2984.55, 240]);
+  assert.deepEqual([r.rateBefore, r.pensionRate, r.pensionLost], [8.3, 6.5, 88.89]);
+  // The parts add up to the cost.
+  assert.equal(Math.round((r.given - r.taxSaved - r.niSaved - r.pensionLess + r.years[0].carTax) * 100), Math.round(r.years[0].cost * 100));
+  const b2 = nhsCar({ band: '2', monthly: 200, listPrice: 25000 });
+  assert.ok(b2.hourly < 12.71 && b2.roomNow < 50);
+  assert.equal(nhsCar({ band: '5', monthly: 400, listPrice: 30000, pension: false }).pensionLost, 0);
+  for (const nation of ['scotland', 'wales', 'ni']) assert.ok(nhsCar({ nation, band: '6', monthly: 400, listPrice: 30000 }).years[3].cost > 2000);
 });

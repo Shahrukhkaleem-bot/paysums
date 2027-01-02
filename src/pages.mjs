@@ -1,4 +1,4 @@
-import { RATES, redundancy, redundancyWeeks, proRata, ssp, maternity, holiday, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS, incomeTax, employeeNi, nhsPay, nhsHourly, NHS_PAY, NHS_PENSION, HCAS, unsocialRate } from './calc.js';
+import { nhsCar, RATES, redundancy, redundancyWeeks, proRata, ssp, maternity, holiday, nhsLeave, nhsRedundancy, nhsMaternity, salarySacrifice, pensionContribution, employerCost, carSacrifice, carRate, CAR_YEARS, incomeTax, employeeNi, nhsPay, nhsHourly, NHS_PAY, NHS_PENSION, HCAS, unsocialRate } from './calc.js';
 import { gbp, gbp0, day } from './ui.js';
 
 const GOV = 'https://www.gov.uk/';
@@ -52,6 +52,10 @@ Object.assign(src, {
   opra: [GOV + 'hmrc-internal-manuals/employment-income-manual/eim44070', 'HMRC manual: cars and salary sacrifice'],
   listPrice: [GOV + 'hmrc-internal-manuals/employment-income-manual/eim24105', 'HMRC manual: what list price means'],
   eved: [GOV + 'government/publications/electric-vehicle-excise-duty-eved/electric-vehicle-excise-duty-eved', 'Electric Vehicle Excise Duty from April 2028'],
+  nhsBuild: ['https://faq.nhsbsa.nhs.uk/knowledgebase/article/KA-29075/en-us', 'NHS Pensions: how a 2015 Scheme pension is worked out'],
+  bmaSac: ['https://www.bma.org.uk/pay-and-contracts/pensions/tax/salary-sacrifice-schemes', 'BMA: salary sacrifice and your NHS pension'],
+  trustCar: ['https://www.tewv.nhs.uk/content/uploads/2021/10/Non-Business-Use-Salary-Sacrifice-Scheme.pdf', 'Example of an NHS trust’s car scheme rules'],
+  nmwSac: [GOV + 'guidance/calculating-the-minimum-wage/calculating-the-minimum-wage', 'Minimum wage and salary sacrifice'],
   nhsSac: ['https://faq.nhsbsa.nhs.uk/knowledgebase/article/KA-04372/en-us', 'NHS Pensions: what is salary sacrifice?'],
   nhsScale: ['https://www.nhsemployers.org/articles/pay-scales-202627', 'NHS Employers: pay scales for 2026/27'],
   careers: ['https://www.healthcareers.nhs.uk/working-health/working-nhs/nhs-pay-and-benefits/agenda-change-pay-rates', 'NHS Health Careers: pay and example jobs by band'],
@@ -125,6 +129,8 @@ const b5 = points('5'), s6 = points('6'), b7 = points('7');
 const loanTable = table('Monthly student loan repayment on basic pay, full time in England', ['Loan', 'Band 5 start', 'Band 5 middle', 'Band 5 top'], [['Plan 1', '1'], ['Plan 2', '2'], ['Plan 4 (Scotland)', '4'], ['Plan 5', '5'], ['Postgraduate', 'pg']].map(([t, loan]) => [t, ...points('5', 'england', { loan }).map((x) => gbp(x.repay / 12))]));
 const shift5 = nhsPay({ band: '5', nights: 9, sundays: 5 });
 const keep30 = (band) => Math.round((points(band, 'england', { hours: 30 })[0].takeHome / points(band)[0].takeHome) * 100);
+const exNhsCar = nhsCar({ band: '5', monthly: 400, listPrice: 30000 });
+const room = (band, years, key) => { const n = nhsCar({ band, years, monthly: 1, listPrice: 1 })[key]; return n ? gbp0(n) : 'None'; };
 const exCost = employerCost({ salary: 30000 });
 const ex3 = employerCost({ salary: 30000, staff: 3, allowanceClaimed: true });
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -138,9 +144,10 @@ const related = {
   'maternity-pay-calculator': ['nhs-maternity-pay-calculator', 'statutory-sick-pay-calculator', 'holiday-entitlement-calculator'],
   'holiday-entitlement-calculator': ['pro-rata-salary-calculator', 'nhs-annual-leave-calculator', 'redundancy-pay-calculator'],
   'salary-sacrifice-calculator': ['car-salary-sacrifice-calculator', 'pension-contribution-calculator', 'employer-cost-calculator'],
-  'car-salary-sacrifice-calculator': ['salary-sacrifice-calculator', 'pension-contribution-calculator', 'employer-cost-calculator'],
+  'car-salary-sacrifice-calculator': ['salary-sacrifice-calculator', 'nhs-car-salary-sacrifice-calculator', 'pension-contribution-calculator'],
   'pension-contribution-calculator': ['salary-sacrifice-calculator', 'employer-cost-calculator', 'pro-rata-salary-calculator'],
   'employer-cost-calculator': ['pension-contribution-calculator', 'salary-sacrifice-calculator', 'redundancy-pay-calculator'],
+  'nhs-car-salary-sacrifice-calculator': ['nhs-pay-calculator', 'car-salary-sacrifice-calculator', 'nhs-maternity-pay-calculator'],
   'nhs-pay-calculator': ['nhs-band-5-pay', 'nhs-band-6-pay', 'nhs-band-7-pay'],
   'nhs-band-5-pay': ['nhs-band-6-pay', 'nhs-pay-calculator', 'nhs-annual-leave-calculator'],
   'nhs-band-6-pay': ['nhs-band-5-pay', 'nhs-band-7-pay', 'nhs-pay-calculator'],
@@ -387,10 +394,11 @@ ${table('Minimum holiday by days worked', ['Days a week', 'Days of holiday', 'Ho
   },
   {
     slug: 'salary-sacrifice-calculator',
+    updated: '2027-01-02',
     nav: 'Salary sacrifice',
     checked: '2026-12-31',
-    title: 'Salary Sacrifice Calculator UK 2026/27: Tax You Save',
-    description: 'See how much tax and National Insurance salary sacrifice saves you, and your new take-home pay. For pensions, electric cars and cycle to work.',
+    title: 'Salary Sacrifice Calculator UK 2026/27: Pension, Car, Bike',
+    description: 'Pension salary sacrifice calculator: see the tax and National Insurance you save and your new take-home pay. Also for electric cars and bikes.',
     h1: 'Salary sacrifice calculator',
     summary: 'Tax and National Insurance saved on a pension, electric car or bike, and your new take-home pay.',
     lead: 'Find out how much tax and National Insurance you save, and what happens to your take-home pay. It works for pensions, electric cars and bikes.',
@@ -417,9 +425,19 @@ ${table('Saving on each £100 of pay given up', ['Your yearly salary', 'Income T
 <p>This table shows someone giving up 5% of their salary for their pension.</p>
 ${table('Giving up 5% of salary, 2026 to 2027', ['Salary', 'Into pension', 'You save', 'You save (Scotland)', 'Take-home falls by'], [25000, 30000, 35000, 40000, 50000, 60000, 80000, 110000].map((salary) => { const r = salarySacrifice({ salary, amount: 5, unit: 'percent' }); return [gbp0(salary), gbp0(r.given), gbp0(r.saved), gbp0(salarySacrifice({ salary, amount: 5, unit: 'percent', nation: 'scotland' }).saved), gbp0(r.drop)]; }))}
 <p>The last column is for England, Wales and Northern Ireland.</p>
+<h3>Salary sacrifice pension by percentage</h3>
+${table('£35,000 salary, each month', ['You give up', 'Into your pension', 'You save', 'Take-home falls by'], [3, 5, 8, 10, 15, 20].map((amount) => { const r = salarySacrifice({ salary: 35000, amount, unit: 'percent' }); return [amount + '%', gbp(r.given / 12), gbp(r.saved / 12), gbp(r.drop / 12)]; }))}
+<p>Money your employer pays in comes on top of this.</p>
 <h3>Is it better than paying into a pension the normal way?</h3>
 <p>You get Income Tax relief on pension payments either way. What salary sacrifice adds is the National Insurance saving. That is 8% of the pay you give up between £12,570 and £50,270, and 2% above that.</p>
 <p>Your employer also saves 15% National Insurance. Some employers add part or all of that to your pension, so it is worth asking. To see what goes in each month under each method, use the <a href="/pension-contribution-calculator/">pension contribution calculator</a>.</p>
+<h2>What your employer saves</h2>
+<p>Your employer pays no National Insurance on the pay you give up. If it adds that saving to your pension, you get more without paying more.</p>
+${table('Employer saving if you give up 5% of salary', ['Salary', 'You give up a year', 'Employer saves a year', 'Your pension if it is all passed on'], [25000, 35000, 50000, 80000].map((salary) => { const r = salarySacrifice({ salary, amount: 5, unit: 'percent', share: 1 }); return [gbp0(salary), gbp0(r.given), gbp(r.employerSaved), gbp(r.given + r.added)]; }))}
+<h2>How much can you put in?</h2>
+<p>There are two main limits. Your pay cannot drop below the minimum wage, and up to £60,000 a year can normally go into your pension, including what your employer pays. You may be able to use allowance left over from the last 3 years.</p>
+<h2>Can you use it for the NHS pension?</h2>
+<p>No. You cannot pay your NHS Pension contributions, or buy extra NHS pension, through salary sacrifice. You still get Income Tax relief on them. NHS staff can use it for a car, and the <a href="/nhs-car-salary-sacrifice-calculator/">NHS car salary sacrifice calculator</a> shows the cost on each band.</p>
 <h2>Electric car salary sacrifice</h2>
 <p>You give up pay to cover the cost of the car, and pay tax on having it. For a fully electric car in 2026 to 2027, 4% of the list price counts as income. That goes up each year.</p>
 <p>For example, you earn £50,000, give up £500 a month, and choose a car with a list price of £35,000. The £500 a month costs you <strong>${gbp0(exCar.drop / 12)}</strong> a month.</p>
@@ -433,11 +451,12 @@ ${table('Extra National Insurance a year from April 2029, at today’s rates', [
 <h2>If you earn over £100,000</h2>
 <p>You lose £1 of your tax-free Personal Allowance for every £2 you earn over £100,000. Giving up pay between £100,000 and £125,140 gets that allowance back, so the saving is much bigger. For example, someone on £110,000 who gives up £10,000 saves <strong>${gbp0(ex100.saved)}</strong>.</p>
 <p>A lower income can also reduce the Child Benefit charge, which starts at £60,000. The calculator does not include this.</p>
-<h2>What to check before you agree</h2>
+<h2>Disadvantages of salary sacrifice</h2>
+<p>The main one is that your official salary goes down. That can affect other things that depend on it, so check these before you agree:</p>
 <ul><li><strong>Minimum wage.</strong> Your pay cannot fall below it. This rules out salary sacrifice for many people on low pay.</li><li><strong>Maternity and sick pay.</strong> These depend on your average pay, so a lower salary can reduce them. Check with the <a href="/maternity-pay-calculator/">maternity pay calculator</a> or the <a href="/statutory-sick-pay-calculator/">sick pay calculator</a>.</li><li><strong>Redundancy pay and overtime.</strong> Ask which salary your employer uses, the old one or the new one.</li><li><strong>Mortgages.</strong> Some lenders look at the lower salary.</li><li><strong>State Pension.</strong> If your pay falls below £6,708 a year, you may stop building up a record for it.</li></ul>
 <h2>What this calculator assumes</h2>
 <p>It treats this job as your only income, with the standard Personal Allowance and the same pay all year. Your payslip can differ by a few pence. It does not take off pension payments you already make.</p>`,
-    sources: ['sac', 'rates', 'it', 'scotTax', 'sac2029', 'sacAct', 'ev', 'evFuture', 'loan', 'childBen', 'penRelief'],
+    sources: ['sac', 'rates', 'it', 'scotTax', 'annual', 'nmwSac', 'nhsSac', 'sac2029', 'sacAct', 'ev', 'evFuture', 'loan', 'childBen', 'penRelief'],
   },
   {
     slug: 'car-salary-sacrifice-calculator',
@@ -497,7 +516,7 @@ ${table('Percentage of the list price you are taxed on', ['Type of car', '2026/2
 <h2>What to check before you sign</h2>
 <ul><li><strong>Minimum wage.</strong> Your pay cannot fall below it after the car is taken off.</li><li><strong>Pension.</strong> Ask if your pension is worked out on your old or your new salary.</li><li><strong>Maternity and sick pay.</strong> A lower salary can reduce them. See the <a href="/maternity-pay-calculator/">maternity pay calculator</a>.</li><li><strong>Mileage and damage.</strong> Check the mileage limit and the charges when you hand the car back.</li><li><strong>Pay per mile.</strong> The government plans to charge 3p a mile for electric cars and 1.5p for plug-in hybrids from April 2028. For 8,000 miles in an electric car, that is £240 a year. Ask who pays it.</li></ul>
 <h2>Car salary sacrifice in the NHS</h2>
-<p>You usually get an NHS car through the scheme your trust or board has chosen. The tax works in the same way. You can use this calculator with your NHS salary from the <a href="/nhs-pay-calculator/">NHS pay calculator</a>. The big difference is your pension: pay you give up does not count towards your NHS Pension. You pay less into it, and you build up less pension while you have the car.</p>
+<p>You usually get an NHS car through the scheme your trust or board has chosen. The tax works in the same way. The <a href="/nhs-car-salary-sacrifice-calculator/">NHS car salary sacrifice calculator</a> works it out from your band, including the pension you lose. The big difference is your pension: pay you give up does not count towards your NHS Pension. You pay less into it, and you build up less pension while you have the car.</p>
 <p>If you have benefits in the older 1995 or 2008 sections, giving up pay in the years before you retire can have a bigger effect. Ask your payroll or pensions team before you sign.</p>
 <h2>Can you keep the car at the end?</h2>
 <p>Normally you hand it back. Some schemes offer to sell it to you, but you do not own it during the lease.</p>
@@ -667,7 +686,7 @@ ${table('London supplement, 2026 to 2027', ['Zone', 'Share of basic pay', 'Least
 <p>Divide your hours by full-time hours, then multiply by the full-time salary. Full time is 37.5 hours, or 36 in Scotland. Your take-home pay does not fall by as much, because you pay less tax. Part-time staff also get a share of leave, which the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a> works out in hours.</p>
 <p>For a part-time job outside the NHS, use the <a href="/pro-rata-salary-calculator/">pro rata salary calculator</a>.</p>
 <h2>Why your payslip may differ</h2>
-<ul><li>You have a tax code other than 1257L, or a second job.</li><li>You started, left or moved up a pay point part way through the year.</li><li>You pay for parking, a union, or a car or bike through salary sacrifice. See the <a href="/car-salary-sacrifice-calculator/">car salary sacrifice calculator</a>.</li><li>You are on maternity leave. Use the <a href="/nhs-maternity-pay-calculator/">NHS maternity pay calculator</a>.</li><li>Payroll works out tax each month, so figures can differ by a few pence.</li></ul>
+<ul><li>You have a tax code other than 1257L, or a second job.</li><li>You started, left or moved up a pay point part way through the year.</li><li>You pay for parking, a union, or a car or bike through salary sacrifice. See the <a href="/nhs-car-salary-sacrifice-calculator/">NHS car salary sacrifice calculator</a>.</li><li>You are on maternity leave. Use the <a href="/nhs-maternity-pay-calculator/">NHS maternity pay calculator</a>.</li><li>Payroll works out tax each month, so figures can differ by a few pence.</li></ul>
 <p>This page is for Agenda for Change staff. Doctors, dentists and very senior managers have different contracts. If your job is at risk, the <a href="/nhs-redundancy-calculator/">NHS redundancy calculator</a> shows what you could get.</p>`,
     sources: ['nhsScale', 'scotScale', 'walesScale', 'niScale', 'niPolicy', 'nhsPen', 'scotPen', 'niPen', 'nhs', 'it', 'scotTax', 'loan'],
   },
@@ -809,6 +828,59 @@ ${riseTable('7', ['Under 2', '2 to 4', '5 or more'], [47810, 50273, 54710])}
 <h2>Other bands and leave</h2>
 <p>The <a href="/nhs-pay-calculator/">NHS pay calculator</a> has tables for every band and the full pension rates. For time off, use the <a href="/nhs-annual-leave-calculator/">NHS annual leave calculator</a>.</p>`,
     sources: ['nhsScale', 'careers', 'scotScale', 'walesScale', 'niScale', 'nhsPen', 'scotPen', 'niPen', 'nhs', 'it', 'scotTax'],
+  },
+  {
+    slug: 'nhs-car-salary-sacrifice-calculator',
+    updated: '2027-01-02',
+    checked: '2027-01-02',
+    nav: 'NHS car scheme',
+    title: 'NHS Car Salary Sacrifice Calculator 2026/27: Cost by Band',
+    description: 'See what an NHS car scheme really costs on your band after tax and pension, how much pension you lose, and the most your pay lets you give up.',
+    h1: 'NHS car salary sacrifice calculator',
+    summary: 'What an NHS lease car really costs on your band, and what it does to your pension.',
+    lead: 'Pick your band and enter the figures from your NHS car scheme quote. See the real monthly cost and what it takes off your pension.',
+    calc: 'nhsCar',
+    example: { nation: 'england', band: '5', years: '0', time: 'full', hours: 30, type: 'electric', range: 50, monthly: 400, listPrice: 30000, pension: 'yes' },
+    form: `<div class="pair">${select('nation', 'Where you work', [['england', 'England'], ['scotland', 'Scotland'], ['wales', 'Wales'], ['ni', 'Northern Ireland']], 'england')}${select('band', 'Pay band', NHS_BANDS.map((b) => [b, 'Band ' + b]), '5')}</div>
+<div class="pair">${select('years', 'Full years in this band', [['0', 'Under 2'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5 or more']], '0')}${select('time', 'Working hours', [['full', 'Full time'], ['part', 'Part time']], 'full')}</div>
+<div data-when="time:part" hidden>${num('hours', 'Contracted hours a week', 30)}</div>
+${select('type', 'Type of car', [['electric', 'Electric'], ['plugin', 'Plug-in']], 'electric')}
+<div data-when="type:plugin" hidden>${num('range', 'Miles it can go on electric power', 50, 'Look for “electric range” on your quote.')}</div>
+${num('monthly', 'Pay you give up each month', 400, 'The amount before tax on your quote.')}
+${num('listPrice', 'Car’s list price (P11D value)', 30000, 'The new price with VAT and extras.')}
+${select('pension', 'In the NHS pension?', [['yes', 'Yes'], ['no', 'No']], 'yes')}`,
+    button: 'Work out the monthly cost',
+    body: `<h2>How does the NHS car salary sacrifice scheme work?</h2>
+<p>Your trust or health board leases a new car for you, usually for 2 to 4 years. You give up part of your salary before tax. Many schemes put insurance, servicing, breakdown cover and tyres in the same payment.</p>
+<p>You pay less Income Tax, National Insurance and NHS pension, because all three are worked out on your lower pay. You then pay some tax for having the car.</p>
+<h3>Example: band 5</h3>
+<p>Jo has just started on band 5 in England and gives up £400 a month for an electric car with a list price of £30,000. After the savings and the car tax, Jo’s take-home pay falls by <strong>${gbp(exNhsCar.years[0].cost / 12)}</strong> a month. But part of that is money that would have gone into Jo’s pension.</p>
+<h2>NHS lease car cost by band</h2>
+${table('£400 a month electric car, £30,000 list price, full time in England', ['Band and pay point', 'Basic pay', 'Real monthly cost', 'Pension lost for each year of the lease'], [['2', 0], ['3', 0], ['3', 5], ['4', 0], ['5', 0], ['5', 5], ['6', 0], ['6', 5], ['7', 0], ['8a', 0]].map(([band, years]) => { const x = nhsCar({ band, years, monthly: 400, listPrice: 30000 }), bad = x.hourly < RATES.minimumWage21.april2026; return [`Band ${band}${band === '2' ? '' : years ? ' top' : ' start'}`, whole(x.gross), bad ? 'Not allowed' : gbp(x.years[0].cost / 12), bad ? '–' : gbp0(Math.round(x.pensionLost)) + ' a year']; }))}
+<p>“Not allowed” means your pay would fall below the minimum wage. These figures use basic pay only. The cost in some rows is lower because the pay left moves into a lower pension tier.</p>
+<h2>How much can you give up on each band?</h2>
+<p>Your basic pay after the car must stay at or above the minimum wage. This is why many staff on bands 2 and 3 are turned down. The minimum wage goes up from ${gbp(RATES.minimumWage21.april2026)} to ${gbp(RATES.minimumWage21.april2027)} an hour on 1 April 2027.</p>
+${table('Most you could give up each month, full time in England, aged 21 or over', ['Band and pay point', 'Until March 2027', 'From April 2027, on today’s pay scale'], [['2', 0], ['3', 0], ['3', 5], ['4', 0], ['4', 5], ['5', 0], ['5', 5], ['6', 0]].map(([band, years]) => [`Band ${band}${band === '2' ? '' : years ? ' top' : ' start'}`, room(band, years, 'roomNow'), room(band, years, 'roomNext')]))}
+<p>The next NHS pay rise would raise the last column. Many trusts also keep a safety margin, so your own limit may be lower. Other salary sacrifice, such as a bike, uses up the same room.</p>
+<h2>How does it affect your NHS pension?</h2>
+<p>Pay you give up does not count towards your pension. You pay less in, but you also build up less.</p>
+<p>In the 2015 Scheme you earn 1/54 of your pensionable pay as pension each year. If you give up £400 a month, that is £4,800 a year, so you lose £4,800 ÷ 54 = <strong>${gbp0(Math.round(4800 / 54))} a year of pension</strong> for each year you have the car. Over a 3-year lease that is about ${gbp0(Math.round(3 * 4800 / 54))} a year, every year of your retirement, before yearly increases.</p>
+<p>It can matter more if you have benefits in the 1995 or 2008 sections and plan to retire soon. Those use your best pay from your last years at work. Ask your pensions team before you sign.</p>
+<h3>Scotland</h3>
+<p>The same applies to cars in Scotland. Since December 2023, only childcare vouchers and cycle to work leave your pensionable pay unchanged. Deals already running then could carry on under the old terms.</p>
+<h2>Is the NHS car scheme worth it?</h2>
+<p>Get a quote for leasing the same car yourself, and add insurance, servicing and tyres. Then compare that with the real monthly cost above, and keep the lost pension in mind.</p>
+<ul><li><strong>More likely to be worth it:</strong> you want a new electric car, your own insurance is expensive, or you pay 40% tax.</li><li><strong>Less likely:</strong> you may leave the NHS or go on maternity leave during the lease, you are close to retiring, or a used car would do.</li></ul>
+<h2>What if you leave the NHS or change trust?</h2>
+<p>The lease is with your employer, so the car normally goes back if you resign, even if you move to another trust. You may have to pay an early termination charge. Some trusts do not charge you if you are made redundant or leave through ill health. Ask for your trust’s rules in writing.</p>
+<h2>Maternity leave and sick pay</h2>
+<p>Maternity pay is based on your average pay in the 8 weeks up to about the 15th week before your baby is due. If you have the car then, that pay is lower, so your maternity pay is lower too. The <a href="/nhs-maternity-pay-calculator/">NHS maternity pay calculator</a> shows what you would get.</p>
+<h2>Who can apply?</h2>
+<p>Each trust sets its own rules and chooses its own provider. You normally need a permanent contract, a full driving licence and enough pay above the minimum wage. Bank staff and people on probation often cannot join. Look for “car scheme” or “staff benefits” on your trust’s intranet.</p>
+<h2>What this calculator assumes</h2>
+<p>It uses basic pay from the 2026 to 2027 Agenda for Change scales, and last year’s scale in Northern Ireland, where the new one is not agreed yet. It leaves out unsocial hours, London supplements and student loans. To see those, use the <a href="/nhs-pay-calculator/">NHS pay calculator</a>. Doctors are on different pay scales.</p>
+<p>Petrol cars and most other hybrids save you much less. Use the <a href="/car-salary-sacrifice-calculator/">car salary sacrifice calculator</a> for those.</p>`,
+    sources: ['nhsSac', 'nhsBuild', 'bmaSac', 'nhsPen', 'scotPen', 'niPen', 'nhsScale', 'nmwSac', 'wage', 'evFuture', 'trustCar', 'it', 'scotTax'],
   },
   {
     slug: 'nhs-annual-leave-calculator',

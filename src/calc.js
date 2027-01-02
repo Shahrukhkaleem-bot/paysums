@@ -397,3 +397,31 @@ export function nhsPay({ nation = 'england', band = '5', years = 0, hours, zone 
     takeHome: round(gross - pensionPaid - tax - ni - repay, 2),
   };
 }
+
+// The 2015 NHS Pension Scheme adds 1/54 of each year's pensionable pay, in all four nations.
+export function nhsCar({ nation = 'england', band = '5', years = 0, hours, type = 'electric', range = 0, monthly, listPrice, pension = true }) {
+  const weekly = hours || NHS.fullTimeHours[nation];
+  const base = nhsPay({ nation, band, years, hours: weekly, pension });
+  const given = round(monthly * 12, 2);
+  const pay = round(base.gross - given, 2);
+  const area = nation === 'scotland' ? 'scotland' : 'uk';
+  const pensionRate = pension ? nhsPensionRate(nation, pay) : 0;
+  const pensionPaid = round((pay * pensionRate) / 100, 2);
+  const tax = incomeTax(pay - pensionPaid, area);
+  const ni = employeeNi(pay);
+  const before = base.takeHome;
+  const costs = CAR_YEARS.slice(0, 4).map((year) => {
+    const rate = carRate(year, { type, range });
+    const carTax = round(incomeTax(pay - pensionPaid + Math.floor((listPrice * rate) / 100), area) - tax, 2);
+    return { year, rate, carTax, cost: round(before - (pay - pensionPaid - tax - carTax - ni), 2) };
+  });
+  const room = (wage) => Math.max(0, Math.floor((base.gross - wage * YEAR_WEEKS * weekly) / 12));
+  return {
+    gross: base.gross, given, pay, before, pensionRate, rateBefore: base.pensionRate, years: costs,
+    taxSaved: round(base.tax - tax, 2), niSaved: round(base.ni - ni, 2), pensionLess: round(base.pensionPaid - pensionPaid, 2),
+    after: round(before - costs[0].cost, 2),
+    pensionLost: pension ? round(given / 54, 2) : 0,
+    hourly: round(pay / YEAR_WEEKS / weekly, 2),
+    roomNow: room(RATES.minimumWage21.april2026), roomNext: room(RATES.minimumWage21.april2027),
+  };
+}
